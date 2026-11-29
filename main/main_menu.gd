@@ -11,6 +11,7 @@ func _ready() -> void:
 	get_tree().paused = false
 	_add_optional(BACKGROUND_SCENE)
 	_add_optional(MENU_UI_SCENE)
+	Sfx.play_music(&"music_menu")
 
 
 func _add_optional(path: String) -> Node:

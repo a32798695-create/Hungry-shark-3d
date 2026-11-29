@@ -44,6 +44,7 @@ func _ready() -> void:
 	if player:
 		EventBus.player_spawned.emit(player)
 	EventBus.game_started.emit()
+	Sfx.play_music(&"music_game")
 
 
 func _spawn(path: String, node_name: String) -> Node:
