@@ -38,24 +38,38 @@ func _push(p: Vector3, n: Vector3, c: Color, uv := Vector2.ZERO) -> int:
 	return verts.size() - 1
 
 
-func add_tri(a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
-	var n := (b - a).cross(c - a).normalized()
-	# Godot uses clockwise winding for front faces → normal = (c-a)x(b-a)
-	n = -n
+## Appends a triangle, auto-correcting the winding so the face points along the
+## vertex normals (Godot front faces are clockwise).
+func _tri(i0: int, i1: int, i2: int) -> void:
+	var a := verts[i0]
+	var gn := -(verts[i1] - a).cross(verts[i2] - a)
+	var vn := normals[i0] + normals[i1] + normals[i2]
+	if gn.dot(vn) < 0.0:
+		indices.append_array([i0, i2, i1])
+	else:
+		indices.append_array([i0, i1, i2])
+
+
+## Triangle; `n` = outward normal (if zero, computed assuming clockwise front winding).
+func add_tri(a: Vector3, b: Vector3, c: Vector3, col: Color, n := Vector3.ZERO) -> void:
+	if n == Vector3.ZERO:
+		n = -((b - a).cross(c - a)).normalized()
 	var i0 := _push(a, n, col)
 	var i1 := _push(b, n, col)
 	var i2 := _push(c, n, col)
-	indices.append_array([i0, i1, i2])
+	_tri(i0, i1, i2)
 
 
-## Quad a-b-c-d (clockwise seen from the front).
-func add_quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
-	var n := -((b - a).cross(c - a)).normalized()
+## Quad a-b-c-d (perimeter order); `n` = outward normal (if zero, clockwise front assumed).
+func add_quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, n := Vector3.ZERO) -> void:
+	if n == Vector3.ZERO:
+		n = -((b - a).cross(c - a)).normalized()
 	var i0 := _push(a, n, col, Vector2(0, 0))
 	var i1 := _push(b, n, col, Vector2(1, 0))
 	var i2 := _push(c, n, col, Vector2(1, 1))
 	var i3 := _push(d, n, col, Vector2(0, 1))
-	indices.append_array([i0, i1, i2, i0, i2, i3])
+	_tri(i0, i1, i2)
+	_tri(i0, i2, i3)
 
 
 ## Axis-aligned box centred at `center` (in current transform space).
@@ -68,12 +82,12 @@ func add_box(center: Vector3, size: Vector3, col: Color, col_top: Color = Color(
 		center + Vector3(-h.x, -h.y, h.z), center + Vector3(h.x, -h.y, h.z),
 		center + Vector3(h.x, h.y, h.z), center + Vector3(-h.x, h.y, h.z),
 	]
-	add_quad(p[3], p[2], p[1], p[0], col)  # -z
-	add_quad(p[6], p[7], p[4], p[5], col)  # +z
-	add_quad(p[7], p[3], p[0], p[4], col)  # -x
-	add_quad(p[2], p[6], p[5], p[1], col)  # +x
-	add_quad(p[7], p[6], p[2], p[3], top)  # +y
-	add_quad(p[0], p[1], p[5], p[4], col)  # -y
+	add_quad(p[3], p[2], p[1], p[0], col, Vector3.FORWARD)
+	add_quad(p[6], p[7], p[4], p[5], col, Vector3.BACK)
+	add_quad(p[7], p[3], p[0], p[4], col, Vector3.LEFT)
+	add_quad(p[2], p[6], p[5], p[1], col, Vector3.RIGHT)
+	add_quad(p[7], p[6], p[2], p[3], top, Vector3.UP)
+	add_quad(p[0], p[1], p[5], p[4], col, Vector3.DOWN)
 
 
 ## Oriented box: centre, half extents along the 3 given axes.
@@ -82,12 +96,15 @@ func add_obox(center: Vector3, ax: Vector3, ay: Vector3, az: Vector3, col: Color
 		center - ax - ay - az, center + ax - ay - az, center + ax + ay - az, center - ax + ay - az,
 		center - ax - ay + az, center + ax - ay + az, center + ax + ay + az, center - ax + ay + az,
 	]
-	add_quad(c[3], c[2], c[1], c[0], col)
-	add_quad(c[6], c[7], c[4], c[5], col)
-	add_quad(c[7], c[3], c[0], c[4], col)
-	add_quad(c[2], c[6], c[5], c[1], col)
-	add_quad(c[7], c[6], c[2], c[3], col)
-	add_quad(c[0], c[1], c[5], c[4], col)
+	var nx := ax.normalized()
+	var ny := ay.normalized()
+	var nz := az.normalized()
+	add_quad(c[3], c[2], c[1], c[0], col, -nz)
+	add_quad(c[6], c[7], c[4], c[5], col, nz)
+	add_quad(c[7], c[3], c[0], c[4], col, -nx)
+	add_quad(c[2], c[6], c[5], c[1], col, nx)
+	add_quad(c[7], c[6], c[2], c[3], col, ny)
+	add_quad(c[0], c[1], c[5], c[4], col, -ny)
 
 
 static func _basis_from_dir(dir: Vector3) -> Basis:
@@ -112,7 +129,8 @@ func add_cylinder(a: Vector3, b: Vector3, r0: float, r1: float, segs: int, col0:
 		_push(b + dir * r1, n, col1, Vector2(float(i) / segs, 1.0))
 	for i in segs:
 		var i0 := base_i + i * 2
-		indices.append_array([i0, i0 + 2, i0 + 1, i0 + 1, i0 + 2, i0 + 3])
+		_tri(i0, i0 + 2, i0 + 1)
+		_tri(i0 + 1, i0 + 2, i0 + 3)
 	if cap_top and r1 > 0.0:
 		_add_disc(b, bas, r1, segs, col1, true)
 	if cap_bottom and r0 > 0.0:
@@ -127,10 +145,7 @@ func _add_disc(c: Vector3, bas: Basis, r: float, segs: int, col: Color, up: bool
 		var ang := TAU * float(i) / float(segs)
 		_push(c + (bas.x * cos(ang) + bas.z * sin(ang)) * r, n, col)
 	for i in segs:
-		if up:
-			indices.append_array([ci, start + i + 1, start + i])
-		else:
-			indices.append_array([ci, start + i, start + i + 1])
+		_tri(ci, start + i + 1, start + i)
 
 
 ## Tube along a polyline with per-point radius and colour (smooth).
@@ -168,7 +183,8 @@ func add_tube(points: Array, radii: Array, cols: Array, segs: int, cap_end := tr
 		for i in segs:
 			var i0 := base_i + p_i * ring + i
 			var i1 := i0 + ring
-			indices.append_array([i0, i1, i0 + 1, i0 + 1, i1, i1 + 1])
+			_tri(i0, i1, i0 + 1)
+			_tri(i0 + 1, i1, i1 + 1)
 	if cap_end:
 		var last: Vector3 = points[n_pts - 1]
 		var lb := _basis_from_dir(last - points[n_pts - 2])
@@ -199,7 +215,8 @@ func add_sphere(c: Vector3, radius: Vector3, rings: int, segs: int, col: Color,
 		for s in segs:
 			var i0 := base_i + r * row + s
 			var i1 := i0 + row
-			indices.append_array([i0, i0 + 1, i1, i0 + 1, i1 + 1, i1])
+			_tri(i0, i0 + 1, i1)
+			_tri(i0 + 1, i1 + 1, i1)
 
 
 ## Double-sided flat strip (leaf / ribbon) following a centre polyline.
