@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://player/shark_camera.gd" id="1_cam"]
+
+[node name="SharkCamera" type="Camera3D"]
+fov = 68.0
+near = 0.08
+far = 340.0
+script = ExtResource("1_cam")
