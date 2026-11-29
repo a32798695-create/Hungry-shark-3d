@@ -78,6 +78,11 @@ func _ready() -> void:
 	EventBus.quality_changed.connect(_on_quality_changed)
 
 
+func _exit_tree() -> void:
+	Factory._draw_cache.clear()
+	Factory._debris_mesh = null
+
+
 func _process(delta: float) -> void:
 	var cs := get_tree().current_scene
 	if cs != _last_scene:
