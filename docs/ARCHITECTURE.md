@@ -165,9 +165,11 @@ god rays / fog and re-applies on `EventBus.quality_changed`. The shark camera (M
 `far = GameSettings.get_q("view_distance")`. Other modules scale counts with
 `get_q("particles")`, `get_q("creature_density")`, `get_q("detail_density")`.
 
-Note: the Mobile renderer has no Environment SSR / volumetric fog. Apply them only when
-`RenderingServer.get_current_rendering_method() == "forward_plus"`; on Mobile use the shader
-fallbacks (screen-space reflections in the water shader, dense depth/height fog + light shafts).
+Note: the Mobile renderer has no Environment SSR / volumetric fog. Apply them only when the
+active renderer is Forward+ (Godot 4.3 has no runtime query for it: read the project setting
+`rendering/renderer/rendering_method`, or its `.mobile` override on mobile platforms); on Mobile
+use the shader fallbacks (screen-space reflections in the water shader, dense depth/height fog +
+light shafts).
 
 ## Scoring / eating flow
 1. Player bites → `Edibles.query(get_tree(), mouth_pos, reach, get_bite_size())`.

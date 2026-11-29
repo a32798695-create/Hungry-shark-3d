@@ -157,14 +157,15 @@ func _spawn_shark() -> void:
 	if shark == null:
 		return
 	shark.name = "MenuShark"
+	shark.set(&"body_length", 6.0)
 	add_child(shark)
 	if shark.has_method("set_swim"):
 		shark.set_swim(0.7)
 
 
 func _shark_point(a: float) -> Vector3:
-	var c := Vector3(8.0, 0.0, WorldInfo.get_shore_z(8.0) + 31.0)
-	return c + Vector3(cos(a) * 15.0, 0.0, sin(a) * 6.0)
+	var c := Vector3(6.0, 0.0, WorldInfo.get_shore_z(6.0) + 21.0)
+	return c + Vector3(cos(a) * 11.0, 0.0, sin(a) * 4.5)
 
 
 func _update_shark(delta: float) -> void:
@@ -174,7 +175,7 @@ func _update_shark(delta: float) -> void:
 	var p := _shark_point(_shark_angle)
 	var ahead := _shark_point(_shark_angle + 0.05)
 	var wy := WorldInfo.get_water_height(p.x, p.z)
-	p.y = wy - 0.62 + sin(_t * 0.9) * 0.08
+	p.y = wy - 0.42 + sin(_t * 0.9) * 0.06
 	ahead.y = p.y
 	shark.global_position = p
 	shark.look_at(ahead, Vector3.UP)
