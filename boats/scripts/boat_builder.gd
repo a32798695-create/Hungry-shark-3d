@@ -427,7 +427,7 @@ static func _rowboat(batch: Object, sp: Dictionary, rng: RandomNumberGenerator, 
 	for side in [-1.0, 1.0]:
 		var z0 := station_z(sp, 0.2)
 		var z1 := station_z(sp, 0.78)
-		var x := side * (half_beam(sp, 0.5) - 0.16)
+		var x: float = side * (half_beam(sp, 0.5) - 0.16)
 		var y := gunwale_y(sp, 0.5) - 0.1
 		Kit.rod(batch.st("deck"), Vector3(x, y, z0), Vector3(x, y + 0.04, z1), 0.025, 6)
 		Kit.box(batch.st("deck"), Transform3D(Basis(), Vector3(x, y, z0 - 0.2)), Vector3(0.14, 0.02, 0.5))
@@ -560,7 +560,7 @@ static func _yacht(batch: Object, sp: Dictionary, rng: RandomNumberGenerator, in
 		for i in 9:
 			var s := lerpf(0.03, de, float(i) / 8.0)
 			var z := station_z(sp, s)
-			var x := side * (half_beam(sp, s) - 0.07)
+			var x: float = side * (half_beam(sp, s) - 0.07)
 			var g := gunwale_y(sp, s)
 			top.append(Vector3(x, g + 0.62, z))
 			Kit.rod(batch.st("metal"), Vector3(x, g, z), Vector3(x, g + 0.62, z), 0.014, 5)
@@ -630,7 +630,7 @@ static func _police(batch: Object, sp: Dictionary, rng: RandomNumberGenerator, i
 	Kit.cylinder(batch.st("metal"), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.45, top_y + 0.2, cz - 0.55)), 0.09, 0.16, 12)
 	var lb := {}
 	for side in [-1.0, 1.0]:
-		var color := Color(1.0, 0.08, 0.06) if side < 0.0 else Color(0.1, 0.35, 1.0)
+		var color: Color = Color(1.0, 0.08, 0.06) if side < 0.0 else Color(0.1, 0.35, 1.0)
 		var mat := emissive(color)
 		var lens := MeshInstance3D.new()
 		var bm := BoxMesh.new()

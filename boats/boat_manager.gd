@@ -97,10 +97,10 @@ func _maintain_civilians() -> void:
 	_civilians = _civilians.filter(func(b: RigidBody3D) -> bool: return is_instance_valid(b) and not b.is_queued_for_deletion())
 	var pp := _player.global_position
 	var cam := get_viewport().get_camera_3d()
-	for b in _civilians.duplicate():
+	for b: RigidBody3D in _civilians.duplicate():
 		if b.call("is_dead"):
 			continue
-		var far := b.global_position.distance_to(pp) > 290.0
+		var far: bool = b.global_position.distance_to(pp) > 290.0
 		if far and (cam == null or not cam.is_position_in_frustum(b.global_position)):
 			_civilians.erase(b)
 			b.queue_free()
