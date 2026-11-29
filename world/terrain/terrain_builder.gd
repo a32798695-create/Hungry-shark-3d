@@ -156,17 +156,19 @@ func _chunk_mesh(i0: int, j0: int, i1: int, j1: int, stride: int) -> ArrayMesh:
 		e_left.append(r * nc)
 		e_right.append(r * nc + nc - 1)
 	edges = [e_top, e_bottom, e_left, e_right]
-	for e in edges:
-		var base := verts.size()
-		for k in e.size():
+	for e_any in edges:
+		var e: Array[int] = e_any
+		var base: int = verts.size()
+		var ne: int = e.size()
+		for k in ne:
 			var v: Vector3 = verts[e[k]]
 			verts.append(v - Vector3(0.0, skirt, 0.0))
 			norms.append(norms[e[k]])
-		for k in e.size() - 1:
+		for k in ne - 1:
 			var a: int = e[k]
 			var b: int = e[k + 1]
-			var a2 := base + k
-			var b2 := base + k + 1
+			var a2: int = base + k
+			var b2: int = base + k + 1
 			# double-sided skirt (both windings) – cheap and orientation-proof
 			idx.append_array([a, b, a2, b, b2, a2, a, a2, b, b, a2, b2])
 	var arr := []

@@ -7,10 +7,10 @@ render_mode blend_mix, cull_back, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D detail_noise : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform sampler2D ripple_normal : hint_normal, filter_linear_mipmap, repeat_enable;
 
-uniform vec3 dry_sand : source_color = vec3(0.96, 0.86, 0.64);
-uniform vec3 wet_sand : source_color = vec3(0.66, 0.55, 0.39);
+uniform vec3 dry_sand : source_color = vec3(0.86, 0.74, 0.53);
+uniform vec3 wet_sand : source_color = vec3(0.58, 0.47, 0.32);
 uniform vec3 grass_color : source_color = vec3(0.47, 0.6, 0.24);
-uniform vec3 under_sand : source_color = vec3(0.93, 0.85, 0.66);
+uniform vec3 under_sand : source_color = vec3(0.86, 0.78, 0.6);
 uniform vec3 rock_color : source_color = vec3(0.5, 0.45, 0.4);
 uniform vec3 sediment_color : source_color = vec3(0.33, 0.34, 0.36);
 uniform float ripple_strength = 0.55;

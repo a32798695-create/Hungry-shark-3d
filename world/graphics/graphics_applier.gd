@@ -22,7 +22,7 @@ func _on_quality_changed(_level: int) -> void:
 
 
 func is_forward_plus() -> bool:
-	return RenderingServer.get_current_rendering_method() == "forward_plus"
+	return _rendering_method() == "forward_plus"
 
 
 func apply() -> void:
@@ -65,3 +65,10 @@ func apply() -> void:
 
 func wants_volumetric_fog() -> bool:
 	return bool(preset.get("volumetric_fog", false))
+
+
+static func _rendering_method() -> String:
+	var key := "rendering/renderer/rendering_method"
+	if OS.has_feature("mobile") and ProjectSettings.has_setting(key + ".mobile"):
+		return str(ProjectSettings.get_setting_with_override(key + ".mobile"))
+	return str(ProjectSettings.get_setting_with_override(key))

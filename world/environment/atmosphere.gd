@@ -7,7 +7,7 @@ const SKY_SHADER := preload("res://world/shaders/sky.gdshader")
 const HORIZON := Color(0.66, 0.83, 0.95)
 const UNDER_SHALLOW := Color(0.07, 0.46, 0.54)
 const UNDER_DEEP := Color(0.004, 0.03, 0.075)
-const SUN_ENERGY := 1.35
+const SUN_ENERGY := 1.2
 
 var environment: Environment
 var world_env: WorldEnvironment
@@ -70,7 +70,7 @@ func _build() -> void:
 	environment.ambient_light_energy = 1.0
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
-	environment.tonemap_exposure = 1.05
+	environment.tonemap_exposure = 0.95
 	environment.tonemap_white = 6.0
 	environment.glow_enabled = true
 	environment.glow_intensity = 0.55
@@ -87,7 +87,7 @@ func _build() -> void:
 	world_env.name = "WorldEnvironment"
 	world_env.environment = environment
 	add_child(world_env)
-	volumetric_allowed = RenderingServer.get_current_rendering_method() == "forward_plus"
+	volumetric_allowed = _rendering_method() == "forward_plus"
 	_apply_above()
 
 
@@ -142,3 +142,10 @@ func update_camera(cam_pos: Vector3, is_under: bool, volumetric_wanted: bool) ->
 		environment.volumetric_fog_anisotropy = 0.6
 	else:
 		environment.volumetric_fog_enabled = false
+
+
+static func _rendering_method() -> String:
+	var key := "rendering/renderer/rendering_method"
+	if OS.has_feature("mobile") and ProjectSettings.has_setting(key + ".mobile"):
+		return str(ProjectSettings.get_setting_with_override(key + ".mobile"))
+	return str(ProjectSettings.get_setting_with_override(key))

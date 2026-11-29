@@ -77,7 +77,7 @@ void fragment() {
 		detail += nc * 0.25 * normal_strength * detail_fade;
 	}
 	vec3 wn = normalize(v_wnormal + vec3(detail.x, 0.0, detail.y));
-	bool above = FRONT_FACING;
+	bool above = CAMERA_POSITION_WORLD.y > v_world.y;
 	vec3 n_world = above ? wn : -wn;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_world, 0.0)).xyz);
 

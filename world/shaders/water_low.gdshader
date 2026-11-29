@@ -43,7 +43,7 @@ void fragment() {
 	vec3 wp = v_world;
 	vec2 na = texture(normal_a, wp.xz * 0.05 + vec2(wave_time * 0.02, wave_time * 0.013)).rg * 2.0 - 1.0;
 	vec3 wn = normalize(v_wnormal + vec3(na.x, 0.0, na.y) * 0.45);
-	bool above = FRONT_FACING;
+	bool above = CAMERA_POSITION_WORLD.y > v_world.y;
 	vec3 n_world = above ? wn : -wn;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_world, 0.0)).xyz);
 	float sd = wi_shore_distance(wp.xz);
