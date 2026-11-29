@@ -432,6 +432,12 @@ func _close_settings() -> void:
 
 func _on_game_over(stats: Dictionary) -> void:
 	_touch.visible = false
+	if _msg_tween:
+		_msg_tween.kill()
+	_message.modulate.a = 0.0
+	_combo_label.modulate.a = 0.0
+	_warning.visible = false
+	_oxygen_bar.visible = false
 	_pause_overlay.visible = false
 	_over_overlay.visible = true
 	_over_overlay.modulate.a = 0.0

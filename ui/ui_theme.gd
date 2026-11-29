@@ -126,6 +126,9 @@ static func _build() -> Theme:
 	t.set_font_size("font_size", "ToggleChip", 21)
 	t.set_constant("outline_size", "ToggleChip", 3)
 	t.set_font("font", "ToggleChip", body_font(true))
+	t.set_color("font_pressed_color", "ToggleChip", Color(1, 1, 1))
+	t.set_color("font_hover_pressed_color", "ToggleChip", Color(1, 1, 1))
+	t.set_color("font_outline_color", "ToggleChip", Color(0.25, 0.08, 0.0))
 
 	# Panels.
 	var panel := box(PANEL_BG, 22, Color(ACCENT2.r, ACCENT2.g, ACCENT2.b, 0.35), 2, 0.0, 18)
@@ -158,11 +161,15 @@ static func _build() -> Theme:
 	t.set_stylebox("grabber_area", "HSlider", area)
 	t.set_stylebox("grabber_area_highlight", "HSlider", area)
 
-	# Scroll bars.
-	t.set_stylebox("scroll", "VScrollBar", box(Color(0, 0, 0, 0.25), 6))
-	t.set_stylebox("grabber", "VScrollBar", box(Color(ACCENT2.r, ACCENT2.g, ACCENT2.b, 0.6), 6))
-	t.set_stylebox("grabber_highlight", "VScrollBar", box(ACCENT2, 6))
-	t.set_stylebox("grabber_pressed", "VScrollBar", box(ACCENT2, 6))
+	# Scroll bars (slim).
+	for item in ["scroll", "grabber", "grabber_highlight", "grabber_pressed"]:
+		var c := Color(0, 0, 0, 0.25) if item == "scroll" else Color(ACCENT2.r, ACCENT2.g, ACCENT2.b, 0.7 if item == "grabber" else 1.0)
+		var sb := box(c, 4)
+		sb.content_margin_left = 4
+		sb.content_margin_right = 4
+		sb.content_margin_top = 4
+		sb.content_margin_bottom = 4
+		t.set_stylebox(item, "VScrollBar", sb)
 	return t
 
 

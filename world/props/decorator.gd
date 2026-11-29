@@ -517,7 +517,7 @@ func _seabed_shallows() -> void:
 	var rock_meshes: Array = [MeshLib.rock(21, 1), MeshLib.rock(22, 1)]
 	var rx: Array = [[], []]
 	for i in (160 if not _menu else 60):
-		var p := _rand_sea_point(2.0, d_max + 10.0)
+		var p := _rand_sea_point(12.0, d_max + 10.0)
 		if not _in_bounds(p.x, p.z):
 			continue
 		var s := rng.randf_range(0.4, 1.6)
@@ -538,11 +538,11 @@ func _seabed_reef() -> void:
 	pn.frequency = 0.018
 	pn.fractal_octaves = 2
 	var kinds: Array = [
-		[[MeshLib.coral_branching(1), MeshLib.coral_branching(2), MeshLib.coral_branching(3)], 900, Vector2(0.7, 1.9)],
-		[[MeshLib.coral_brain(1), MeshLib.coral_brain(2)], 380, Vector2(0.6, 2.2)],
-		[[MeshLib.coral_fan(1), MeshLib.coral_fan(2)], 420, Vector2(0.8, 2.4)],
-		[[MeshLib.coral_tubes(1), MeshLib.coral_tubes(2)], 460, Vector2(0.7, 1.8)],
-		[[MeshLib.anemone(1)], 260, Vector2(0.8, 1.6)],
+		[[MeshLib.coral_branching(1), MeshLib.coral_branching(2), MeshLib.coral_branching(3)], 1100, Vector2(1.3, 3.0)],
+		[[MeshLib.coral_brain(1), MeshLib.coral_brain(2)], 420, Vector2(1.0, 2.8)],
+		[[MeshLib.coral_fan(1), MeshLib.coral_fan(2)], 480, Vector2(1.3, 3.2)],
+		[[MeshLib.coral_tubes(1), MeshLib.coral_tubes(2)], 520, Vector2(1.1, 2.6)],
+		[[MeshLib.anemone(1)], 300, Vector2(1.2, 2.4)],
 	]
 	for k in kinds:
 		var meshes: Array = k[0]
@@ -561,7 +561,7 @@ func _seabed_reef() -> void:
 			if not _in_bounds(p.x, p.z):
 				continue
 			var nv := pn.get_noise_2d(p.x, p.z)
-			if nv < 0.02 and rng.randf() > 0.08:
+			if nv < -0.12 and rng.randf() > 0.1:
 				continue
 			var mi := rng.randi() % meshes.size()
 			var s := rng.randf_range(srange.x, srange.y)

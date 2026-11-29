@@ -61,7 +61,7 @@ void fragment() {
 		a = body * (0.2 + 0.8 * lace) * (0.45 + 0.55 * holes) * fade * fade * 0.9;
 	} else if (v_type < 1.5) {
 		float rr = r + (n - 0.5) * 0.12;
-		float ring = smoothstep(0.55, 0.82, rr) * (1.0 - smoothstep(0.86, 1.0, rr));
+		float ring = smoothstep(0.5, 0.72, rr) * (1.0 - smoothstep(0.76, 0.88, rr));
 		float holes = smoothstep(0.2, 0.55, sf_noise(UV * 26.0 + vec2(v_seed * 7.0, 1.0)));
 		a = ring * smoothstep(0.25, 0.6, n + 0.15) * (0.5 + 0.5 * holes) * fade;
 		a += (1.0 - smoothstep(0.0, 0.7, r)) * smoothstep(0.45, 0.8, n) * 0.5 * fade * fade;
@@ -69,13 +69,15 @@ void fragment() {
 		float body = 1.0 - smoothstep(0.3, 1.0, r + (n - 0.5) * 0.35);
 		float band = (n * 6.0 + r * 4.0) * 3.0;
 		vec3 irid = vec3(0.5) + 0.5 * vec3(sin(band), sin(band + 2.1), sin(band + 4.2));
-		col = mix(vec3(0.03, 0.03, 0.025), irid * 0.35, 0.3 * smoothstep(0.2, 0.9, r));
-		a = body * 0.8 * (1.0 - smoothstep(0.6, 1.0, v_t));
+		col = mix(vec3(0.16, 0.17, 0.18), irid * 0.75, 0.45 * smoothstep(0.2, 0.8, r));
+		a = body * 0.4 * (1.0 - smoothstep(0.6, 1.0, v_t));
 	} else {
 		float body = 1.0 - smoothstep(0.2, 1.0, r + (n - 0.5) * 0.5);
-		col = mix(vec3(0.55, 0.03, 0.05), vec3(0.35, 0.0, 0.02), n);
-		a = body * 0.7 * (1.0 - smoothstep(0.5, 1.0, v_t));
+		col = mix(vec3(0.7, 0.08, 0.1), vec3(0.5, 0.02, 0.05), n);
+		a = body * 0.45 * (1.0 - smoothstep(0.5, 1.0, v_t));
 	}
+	// Hard circular falloff: nothing may reach the quad edges (no visible squares).
+	a *= 1.0 - smoothstep(0.82, 0.97, r);
 	ALBEDO = col;
 	ALPHA = clamp(a * v_strength, 0.0, 1.0);
 }

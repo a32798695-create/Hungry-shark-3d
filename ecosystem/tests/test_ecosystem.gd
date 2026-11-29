@@ -396,7 +396,7 @@ func _process(delta: float) -> void:
 						if not res.has(k):
 							push_error("contract: result missing key %s" % k)
 					print("[eco-test] ate ", res["kind"], " +", res["score"])
-	if not _report_done and _t > 4.0:
+	if not _report_done and _t > (9.0 if view == "panic" else 4.0):
 		_report_done = true
 		_report()
 
@@ -406,6 +406,11 @@ func _report() -> void:
 	for g in ["edible", "damageable", "human", "fish_school", "enemy_shark", "bird"]:
 		counts[g] = get_tree().get_nodes_in_group(g).size()
 	print("[eco-test] groups: ", counts)
+	var panicking := 0
+	for h in get_tree().get_nodes_in_group(&"human"):
+		if h.has_method("is_panicking") and h.is_panicking():
+			panicking += 1
+	print("[eco-test] panicking humans: ", panicking)
 	if eco and eco.has_method("get_stats"):
 		print("[eco-test] stats: ", eco.call("get_stats"))
 	if player:

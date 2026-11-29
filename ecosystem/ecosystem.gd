@@ -37,11 +37,11 @@ const SHARK_RESPAWN_DELAY := Vector2(20.0, 40.0)
 var player: Node3D
 
 var _rng := RandomNumberGenerator.new()
-var _schools: Array[Node3D] = []
+var _schools: Array = []
 var _creatures: Dictionary = {"turtles": [], "stingrays": [], "mantas": [], "jellies": [], "crabs": []}
-var _humans: Array[Node3D] = []
-var _flocks: Array[Node3D] = []
-var _sharks: Array[Node3D] = []
+var _humans: Array = []
+var _flocks: Array = []
+var _sharks: Array = []
 var _shark_timer: float = 5.0
 var _tick: float = 0.0
 var _density: float = 1.0
@@ -131,10 +131,11 @@ func _horizontal_distance(a: Vector3, b: Vector3) -> float:
 func _maintain_schools(focus: Vector3, initial: bool) -> void:
 	var total_fish := 0
 	for i in range(_schools.size() - 1, -1, -1):
-		var s := _schools[i]
-		if not is_instance_valid(s):
+		var so: Variant = _schools[i]
+		if not is_instance_valid(so):
 			_schools.remove_at(i)
 			continue
+		var s := so as Node3D
 		var c: Vector3 = s.call("get_center")
 		var d := _horizontal_distance(c, focus)
 		var cnt: int = s.call("get_fish_count")
@@ -199,10 +200,11 @@ func _maintain_creatures(focus: Vector3, initial: bool) -> void:
 	for key in _creatures:
 		var list: Array = _creatures[key]
 		for i in range(list.size() - 1, -1, -1):
-			var c: Node3D = list[i]
-			if not is_instance_valid(c) or c.is_queued_for_deletion():
+			var co: Variant = list[i]
+			if not is_instance_valid(co) or (co as Node).is_queued_for_deletion():
 				list.remove_at(i)
 				continue
+			var c := co as Node3D
 			var d := _horizontal_distance(c.global_position, focus)
 			if d > CREATURE_DESPAWN:
 				c.queue_free()
@@ -271,10 +273,11 @@ func _spawn_creature(key: String, focus: Vector3, initial: bool) -> Node3D:
 
 func _maintain_humans(focus: Vector3, initial: bool) -> void:
 	for i in range(_humans.size() - 1, -1, -1):
-		var h: Node3D = _humans[i]
-		if not is_instance_valid(h) or h.is_queued_for_deletion():
+		var ho: Variant = _humans[i]
+		if not is_instance_valid(ho) or (ho as Node).is_queued_for_deletion():
 			_humans.remove_at(i)
 			continue
+		var h := ho as Node3D
 		if absf(h.global_position.x - focus.x) > HUMAN_DESPAWN_X:
 			h.queue_free()
 			_humans.remove_at(i)
@@ -335,10 +338,11 @@ func _spawn_human(focus: Vector3, initial: bool) -> Node3D:
 
 func _maintain_flocks(focus: Vector3) -> void:
 	for i in range(_flocks.size() - 1, -1, -1):
-		var f: Node3D = _flocks[i]
-		if not is_instance_valid(f):
+		var fo: Variant = _flocks[i]
+		if not is_instance_valid(fo):
 			_flocks.remove_at(i)
 			continue
+		var f := fo as Node3D
 		if absf(f.global_position.x - focus.x) > 200.0:
 			f.queue_free()
 			_flocks.remove_at(i)
@@ -356,10 +360,11 @@ func _maintain_flocks(focus: Vector3) -> void:
 
 func _maintain_sharks(focus: Vector3, initial: bool) -> void:
 	for i in range(_sharks.size() - 1, -1, -1):
-		var s: Node3D = _sharks[i]
-		if not is_instance_valid(s) or s.is_queued_for_deletion():
+		var sho: Variant = _sharks[i]
+		if not is_instance_valid(sho) or (sho as Node).is_queued_for_deletion():
 			_sharks.remove_at(i)
 			continue
+		var s := sho as Node3D
 		var dead: bool = s.call("is_dead")
 		var d := _horizontal_distance(s.global_position, focus)
 		s.set("far_mode", d > 90.0)
@@ -416,7 +421,7 @@ func get_stats() -> Dictionary:
 	var fish := 0
 	for s in _schools:
 		if is_instance_valid(s):
-			fish += int(s.call("get_fish_count"))
+			fish += int((s as Node).call("get_fish_count"))
 	return {
 		"schools": _schools.size(), "fish": fish, "humans": _humans.size(), "sharks": _sharks.size(),
 		"flocks": _flocks.size(), "turtles": (_creatures["turtles"] as Array).size(),

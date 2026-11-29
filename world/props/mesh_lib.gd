@@ -224,8 +224,8 @@ static func rock(seed_v: int, kind: int = 0) -> ArrayMesh:
 	n.frequency = 1.3
 	n.fractal_octaves = 3
 	var mb := MB.new()
-	var base_col: Color = [_c(0.55, 0.5, 0.45), _c(0.45, 0.43, 0.4), _c(0.3, 0.31, 0.34)][kind]
-	var top_col: Color = [_c(0.66, 0.6, 0.53), _c(0.32, 0.5, 0.3), _c(0.36, 0.34, 0.4)][kind]
+	var base_col: Color = [_c(0.55, 0.5, 0.45), _c(0.42, 0.36, 0.32), _c(0.3, 0.31, 0.34)][kind]
+	var top_col: Color = [_c(0.66, 0.6, 0.53), _c(0.4, 0.42, 0.3), _c(0.36, 0.34, 0.4)][kind]
 	var squash := Vector3(rng.randf_range(0.8, 1.3), rng.randf_range(0.55, 0.9), rng.randf_range(0.8, 1.3))
 	var deform := func(d: Vector3) -> float:
 		return 1.0 + n.get_noise_3dv(d * 1.2) * 0.45 + n.get_noise_3dv(d * 3.1) * 0.12
@@ -339,7 +339,7 @@ static func hotel(seed_v: int) -> ArrayMesh:
 	var fh := 3.1
 	var h := floors * fh
 	var pastel: Color = [_c(0.96, 0.95, 0.9), _c(0.98, 0.86, 0.74), _c(0.95, 0.92, 0.72), _c(0.78, 0.88, 0.95), _c(0.98, 0.8, 0.8)][rng.randi() % 5]
-	var glass := _c(0.32, 0.5, 0.62)
+	var glass := _c(0.16, 0.3, 0.42)
 	mb.add_box(Vector3(0, h * 0.5, 0), Vector3(w, h, d), glass, pastel)
 	for f in floors:
 		var y := (f + 1) * fh - 0.2

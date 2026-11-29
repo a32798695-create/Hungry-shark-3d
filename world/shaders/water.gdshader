@@ -121,8 +121,8 @@ void fragment() {
 		float surf_lines = smoothstep(0.72, 0.95, sin(sd * 0.85 + t * 1.6 + foam_n2 * 3.0) * 0.5 + 0.5);
 		float foam = max(contact, surf_lines * surf_band * 0.8);
 		if (quality >= 2) {
-			float crest = smoothstep(0.32, 0.55, v_height + (foam_n2 - 0.5) * 0.3);
-			foam = max(foam, crest * 0.7);
+			float crest = smoothstep(0.42, 0.62, v_height + (foam_n2 - 0.5) * 0.3);
+			foam = max(foam, crest * 0.45);
 		}
 		foam *= smoothstep(0.35, 0.65, foam_n + foam * 0.35);
 		foam = clamp(foam, 0.0, 1.0) * mix(0.5, 1.0, detail_fade);

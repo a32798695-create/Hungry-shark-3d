@@ -9,8 +9,8 @@ const WALK_SPEED := 1.25
 const RUN_SPEED := 4.6
 const SWIM_SPEED := 0.8
 const PANIC_SWIM_SPEED := 1.9
-const PANIC_RADIUS := 18.0
-const PANIC_SPREAD_RADIUS := 14.0
+const PANIC_RADIUS := 24.0
+const PANIC_SPREAD_RADIUS := 20.0
 const SKIN_TONES := [
 	Color(0.98, 0.84, 0.72), Color(0.93, 0.76, 0.62), Color(0.86, 0.66, 0.5), Color(0.76, 0.56, 0.4),
 	Color(0.62, 0.43, 0.3), Color(0.48, 0.32, 0.22), Color(0.36, 0.24, 0.16), Color(0.95, 0.8, 0.68),
