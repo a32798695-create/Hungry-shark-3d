@@ -2,8 +2,8 @@ extends Camera3D
 ## Third-person chase camera for the player shark.
 ## Never writes h_offset / v_offset (reserved for FX camera shake).
 
-@export var distance: float = 8.0
-@export var height: float = 2.3
+@export var distance: float = 7.2
+@export var height: float = 2.1
 @export var look_ahead: float = 4.5
 @export var follow_sharpness: float = 4.5
 @export var base_fov: float = 68.0

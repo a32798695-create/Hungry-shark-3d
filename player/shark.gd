@@ -32,7 +32,7 @@ const BODY_RADIUS := 0.5
 const FRENZY_DURATION := 10.0
 const COMBO_WINDOW := 3.0
 const LAND_GRACE := 1.5
-const LAND_DRAIN := 7.0              # HP / s without oxygen
+const LAND_DRAIN := 9.0              # HP / s without oxygen
 const STARVE_DRAIN := 6.0            # HP / s when hunger is empty
 const HUNGRY_DRAIN := 1.5            # HP / s when hunger < 20 %
 
@@ -380,13 +380,10 @@ func _process_swim(input: Vector2, delta: float) -> void:
 	_apply_orientation()
 	velocity = get_forward() * _speed + _knock
 
-	# Surface: breach or glide along it with the dorsal fin out of the water.
+	# Surface: breach (handled after the move) or glide along it with the fin out.
 	var water_y := WorldInfo.get_water_height(p.x, p.z)
-	if p.y > water_y - SURFACE_OFFSET - 0.05 and velocity.y > 0.0:
-		if velocity.y >= BREACH_MIN_VY:
-			_enter_air()
-		else:
-			velocity.y = 0.0
+	if p.y > water_y - SURFACE_OFFSET - 0.05 and velocity.y > 0.0 and velocity.y < BREACH_MIN_VY:
+		velocity.y = 0.0
 	# Beached: the water column is too shallow for the body.
 	if floor_y + BODY_RADIUS > water_y - SURFACE_OFFSET + 0.15 and WorldInfo.is_land(p.x, p.z):
 		_enter_land()
@@ -452,6 +449,11 @@ func _enter_land() -> void:
 	_land_time = 0.0
 	_speed = 0.0
 	_boosting = false
+	# Sand bites: kill most of the horizontal momentum on impact.
+	var h := Vector2(velocity.x, velocity.z)
+	h = h.limit_length(5.5)
+	velocity.x = h.x
+	velocity.z = h.y
 	EventBus.show_message.emit("НА СУШЕ! ВЕРНИСЬ В ВОДУ", Color(1.0, 0.55, 0.3), 1.6)
 
 
@@ -466,9 +468,9 @@ func _process_land(input: Vector2, delta: float) -> void:
 	velocity.x += slide.x * delta
 	velocity.z += slide.z * delta
 	var ground_y := WorldInfo.get_terrain_height(p.x, p.z)
-	var grounded := p.y - BODY_RADIUS <= ground_y + 0.08
+	var grounded := p.y - BODY_RADIUS <= ground_y + 0.3
 	if grounded:
-		var fr := clampf(1.0 - 3.2 * delta, 0.0, 1.0)
+		var fr := clampf(1.0 - 4.0 * delta, 0.0, 1.0)
 		velocity.x *= fr
 		velocity.z *= fr
 	_yaw -= input.x * turn_rate * 0.7 * delta
@@ -592,9 +594,14 @@ func _post_move_constraints() -> void:
 			_pitch = lerp_angle(_pitch, 0.15, 0.2)
 		var water_y := WorldInfo.get_water_height(p.x, p.z)
 		if p.y > water_y - SURFACE_OFFSET:
+			if velocity.y >= BREACH_MIN_VY:
+				if changed:
+					global_position = p
+				_enter_air()
+				return
 			p.y = water_y - SURFACE_OFFSET
 			changed = true
-			_pitch = minf(_pitch, 0.12)
+			_pitch = lerp_angle(_pitch, minf(_pitch, 0.1), 0.35)
 	if changed:
 		global_position = p
 

@@ -19,6 +19,8 @@ const SHOTS := {
 	"plane": [Vector3(70, -38.0, 230), Vector3(90, -55.0, 265)],
 	"under_surface": [Vector3(0, -4.0, 60), Vector3(10, 2.0, 90)],
 	"pier": [Vector3(30, 4.0, 40), Vector3(60, 0.5, 0)],
+	"seabed_close": [Vector3(5, -3.0, 50), Vector3(5, -9.0, 62)],
+	"top_down": [Vector3(5, 25.0, 61), Vector3(5, -9.0, 62)],
 }
 
 var cam: Camera3D
@@ -51,6 +53,8 @@ func _ready() -> void:
 	_world = world
 	for h in _hide:
 		var n := world.find_child(h, true, false)
+		if n == null:
+			n = get_tree().root.find_child(h, true, false)
 		if n:
 			n.set_script(null) if false else null
 			if n is Node3D:

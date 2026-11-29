@@ -104,7 +104,7 @@ void fragment() {
 		vec2 pp = vec2(uv.x * 16.0, uv.y * 9.0);
 		vec2 pf = fract(pp) - 0.5;
 		float row = step(4.5, pp.y) * (1.0 - step(7.5, pp.y)) * step(0.12, uv.x) * (1.0 - step(0.86, uv.x));
-		ph = (1.0 - smoothstep(0.12, 0.24, length(pf))) * row;
+		ph = (1.0 - smoothstep(0.16, 0.32, length(pf))) * row;
 	}
 
 	ALBEDO = base;

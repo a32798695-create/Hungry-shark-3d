@@ -14,6 +14,10 @@ var post_material: ShaderMaterial
 var rays: MeshInstance3D
 var rays_material: ShaderMaterial
 var snow: GPUParticles3D
+## Inside-out sphere just inside the camera far plane: fogged like any geometry, so the
+## background never shows a brighter band between the surface and the seabed.
+var fog_dome: MeshInstance3D
+var fog_dome_material: StandardMaterial3D
 var god_rays_enabled := true
 var particle_scale := 1.0
 var underwater := false
@@ -23,6 +27,7 @@ func _ready() -> void:
 	_build_post()
 	_build_rays()
 	_build_snow()
+	_build_fog_dome()
 	_set_visible(false)
 
 
@@ -122,6 +127,25 @@ func _build_snow() -> void:
 	set_particle_scale(particle_scale)
 
 
+func _build_fog_dome() -> void:
+	var sm := SphereMesh.new()
+	sm.radius = 1.0
+	sm.height = 2.0
+	sm.radial_segments = 24
+	sm.rings = 12
+	sm.flip_faces = true
+	fog_dome_material = StandardMaterial3D.new()
+	fog_dome_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fog_dome_material.albedo_color = Color(0.07, 0.46, 0.54)
+	fog_dome = MeshInstance3D.new()
+	fog_dome.name = "FogDome"
+	fog_dome.mesh = sm
+	fog_dome.material_override = fog_dome_material
+	fog_dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fog_dome.extra_cull_margin = 16384.0
+	add_child(fog_dome)
+
+
 func set_particle_scale(s: float) -> void:
 	particle_scale = s
 	if snow:
@@ -144,6 +168,11 @@ func update_camera(cam_pos: Vector3, is_under: bool, depth_factor: float, tint: 
 	post_material.set_shader_parameter("depth_factor", depth_factor)
 	post_material.set_shader_parameter("tint", tint.lightened(0.45))
 	snow.global_position = cam_pos
+	var cam := get_viewport().get_camera_3d()
+	var far := cam.far if cam else 300.0
+	fog_dome.global_position = cam_pos
+	fog_dome.scale = Vector3.ONE * far * 0.93
+	fog_dome_material.albedo_color = tint
 	# Refract the sun direction into the water (Snell: horizontal part / 1.33).
 	var d := sun_dir.normalized()
 	var refr := Vector3(d.x / 1.33, d.y, d.z / 1.33).normalized()
@@ -160,3 +189,5 @@ func _set_visible(v: bool) -> void:
 	if snow:
 		snow.visible = v
 		snow.emitting = v
+	if fog_dome:
+		fog_dome.visible = v

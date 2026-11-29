@@ -29,7 +29,11 @@ func _ready() -> void:
 	material_full.set_shader_parameter("normal_a", _normal_a)
 	material_full.set_shader_parameter("normal_b", _normal_b)
 	material_full.set_shader_parameter("foam_tex", _foam)
+	# Drawn first among transparents: it writes depth, so later transparent objects
+	# (rays, particles, FX) are depth-tested against it correctly from both sides.
+	material_full.render_priority = -10
 	material_low = ShaderMaterial.new()
+	material_low.render_priority = -10
 	material_low.shader = WATER_LOW_SHADER
 	material_low.set_shader_parameter("normal_a", _normal_a)
 	material_low.set_shader_parameter("foam_tex", _foam)

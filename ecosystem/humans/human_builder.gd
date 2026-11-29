@@ -117,8 +117,9 @@ static func _build(female: bool, hair: int, hat: int, glasses: bool, police: boo
 	mb.bone = B_HIPS
 	var hipw := 0.18 if female else 0.165
 	_zone_loft(mb, Vector3.ZERO, [
-		[0.83, 0.1, 0.075, Z_PELVIS],
-		[0.88, hipw * 0.92, 0.105, Z_PELVIS],
+		[0.835, 0.06, 0.05, Z_PELVIS],
+		[0.87, hipw * 0.8, 0.095, Z_PELVIS],
+		[0.91, hipw * 0.95, 0.108, Z_PELVIS],
 		[0.95, hipw, 0.112, Z_PELVIS],
 		[1.04, 0.14 if female else 0.15, 0.1, Z_PELVIS],
 		[1.07, 0.135 if female else 0.148, 0.098, Z_ABDOMEN],
@@ -136,14 +137,15 @@ static func _build(female: bool, hair: int, hat: int, glasses: bool, police: boo
 		[1.25, chest_w, 0.118, Z_CHEST],
 		[1.32, chest_w * 1.02, 0.12, Z_CHEST],
 		[1.32, chest_w * 1.02, 0.12, Z_SHOULDERS],
-		[1.4, sh_w, 0.11, Z_SHOULDERS],
-		[1.46, sh_w * 0.72, 0.085, Z_SHOULDERS],
-		[1.49, 0.065, 0.06, Z_SHOULDERS],
+		[1.39, sh_w, 0.112, Z_SHOULDERS],
+		[1.44, sh_w * 0.9, 0.1, Z_SHOULDERS],
+		[1.475, sh_w * 0.55, 0.075, Z_SHOULDERS],
+		[1.495, 0.06, 0.055, Z_SHOULDERS],
 	], 14, false, true)
 	if female:
 		mb.part = Z_CHEST
 		for s in [-1.0, 1.0]:
-			mb.ellipsoid(Transform3D(I, Vector3(s * 0.058, 1.265, -0.085)), Vector3(0.06, 0.055, 0.05), w, 6, 10)
+			mb.ellipsoid(Transform3D(I, Vector3(s * 0.052, 1.262, -0.08)), Vector3(0.052, 0.05, 0.045), w, 6, 10)
 	if police:
 		mb.part = Z_ACCENT
 		mb.box(Transform3D(I, Vector3(-0.075, 1.3, -0.122)), Vector3(0.045, 0.055, 0.012), w)
@@ -223,19 +225,19 @@ static func _build(female: bool, hair: int, hat: int, glasses: bool, police: boo
 		var ep: Vector3 = g[fa]
 		mb.bone = ua
 		mb.part = Z_UARM
-		mb.ellipsoid(Transform3D(I, sp + Vector3(side * 0.005, -0.01, 0)), Vector3(0.062, 0.06, 0.06) * fx, w, 6, 10)
+		mb.ellipsoid(Transform3D(I, sp + Vector3(-side * 0.008, -0.03, 0)), Vector3(0.056, 0.055, 0.058) * fx, w, 6, 10)
 		_zone_loft(mb, Vector3(sp.x, 0, sp.z), [
-			[sp.y - 0.02, 0.052 * fx, 0.05 * fx, Z_UARM],
-			[sp.y - 0.15, 0.048 * fx, 0.046 * fx, Z_UARM],
-			[ep.y + 0.01, 0.04 * fx, 0.04 * fx, Z_UARM],
+			[sp.y - 0.02, 0.055 * fx, 0.054 * fx, Z_UARM],
+			[sp.y - 0.15, 0.052 * fx, 0.05 * fx, Z_UARM],
+			[ep.y + 0.01, 0.043 * fx, 0.043 * fx, Z_UARM],
 		], 9, false, false)
 		mb.bone = fa
 		mb.part = Z_FARM
-		mb.ellipsoid(Transform3D(I, ep), Vector3.ONE * 0.041 * fx, w, 5, 8)
+		mb.ellipsoid(Transform3D(I, ep), Vector3.ONE * 0.042 * fx, w, 5, 8)
 		_zone_loft(mb, Vector3(ep.x, 0, ep.z), [
-			[ep.y, 0.04 * fx, 0.04 * fx, Z_FARM],
-			[ep.y - 0.1, 0.039 * fx, 0.036 * fx, Z_FARM],
-			[ep.y - 0.24, 0.029 * fx, 0.026 * fx, Z_FARM],
+			[ep.y, 0.043 * fx, 0.043 * fx, Z_FARM],
+			[ep.y - 0.1, 0.042 * fx, 0.039 * fx, Z_FARM],
+			[ep.y - 0.24, 0.031 * fx, 0.028 * fx, Z_FARM],
 		], 9, false, true)
 		mb.part = Z_HAND
 		mb.ellipsoid(Transform3D(I, ep + Vector3(0, -0.31, -0.005)), Vector3(0.026, 0.06, 0.045) * fx, w, 6, 8)
@@ -254,17 +256,17 @@ static func _build(female: bool, hair: int, hat: int, glasses: bool, police: boo
 		var thick := 1.08 if female else 1.0
 		mb.bone = th
 		_zone_loft(mb, Vector3(hp.x, 0, hp.z), [
-			[hp.y + 0.03, 0.085 * thick, 0.085 * thick, Z_THIGH_UP],
-			[hp.y - 0.12, 0.078 * thick, 0.078 * thick, Z_THIGH_UP],
-			[hp.y - 0.12, 0.078 * thick, 0.078 * thick, Z_THIGH_LOW],
-			[kp.y + 0.03, 0.055, 0.055, Z_THIGH_LOW],
+			[hp.y + 0.03, 0.09 * thick, 0.09 * thick, Z_THIGH_UP],
+			[hp.y - 0.12, 0.083 * thick, 0.083 * thick, Z_THIGH_UP],
+			[hp.y - 0.12, 0.083 * thick, 0.083 * thick, Z_THIGH_LOW],
+			[kp.y + 0.03, 0.058, 0.058, Z_THIGH_LOW],
 		], 10, true, false)
 		mb.bone = sh
 		mb.part = Z_SHIN
-		mb.ellipsoid(Transform3D(I, kp), Vector3.ONE * 0.054, w, 5, 8)
+		mb.ellipsoid(Transform3D(I, kp), Vector3.ONE * 0.056, w, 5, 8)
 		_zone_loft(mb, Vector3(kp.x, 0, kp.z), [
-			[kp.y, 0.052, 0.052, Z_SHIN],
-			[kp.y - 0.11, 0.056 * fx, 0.058 * fx, Z_SHIN],
+			[kp.y, 0.056, 0.056, Z_SHIN],
+			[kp.y - 0.11, 0.06 * fx, 0.062 * fx, Z_SHIN],
 			[kp.y - 0.38, 0.034, 0.034, Z_SHIN],
 		], 9, false, true)
 		mb.part = Z_FOOT

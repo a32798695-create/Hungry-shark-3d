@@ -13,6 +13,8 @@ const TEXT_DIM := Color(0.68, 0.79, 0.88)
 const OUTLINE := Color(0.01, 0.04, 0.09)
 
 static var _theme: Theme
+static var _body: FontVariation
+static var _body_bold: FontVariation
 static var _grabber: ImageTexture
 static var _grabber_hl: ImageTexture
 
@@ -21,6 +23,18 @@ static func get_theme() -> Theme:
 	if _theme == null:
 		_theme = _build()
 	return _theme
+
+
+## Rubik at a readable weight (the variable font defaults to Light).
+static func body_font(bold: bool = false) -> Font:
+	if _body == null:
+		_body = FontVariation.new()
+		_body.base_font = BODY_FONT
+		_body.variation_opentype = {"wght": 500}
+		_body_bold = FontVariation.new()
+		_body_bold.base_font = BODY_FONT
+		_body_bold.variation_opentype = {"wght": 700}
+	return _body_bold if bold else _body
 
 
 static func box(bg: Color, radius: int = 14, border: Color = Color(0, 0, 0, 0), border_w: int = 0,
@@ -59,7 +73,7 @@ static func _circle_texture(radius: int, fill: Color, ring: Color) -> ImageTextu
 
 static func _build() -> Theme:
 	var t := Theme.new()
-	t.default_font = BODY_FONT
+	t.default_font = body_font()
 	t.default_font_size = 24
 
 	# Buttons (secondary look by default; primary via type variation "PrimaryButton").
@@ -91,6 +105,7 @@ static func _build() -> Theme:
 	t.set_color("font_pressed_color", "PrimaryButton", Color(1, 0.93, 0.8))
 	t.set_font_size("font_size", "PrimaryButton", 40)
 	t.set_constant("outline_size", "PrimaryButton", 6)
+	t.set_font("font", "PrimaryButton", TITLE_FONT)
 
 	t.add_type("MenuButtonBig")
 	t.set_type_variation("MenuButtonBig", "Button")
@@ -99,6 +114,8 @@ static func _build() -> Theme:
 	t.set_stylebox("pressed", "MenuButtonBig", box(Color(0.02, 0.08, 0.14, 0.95), 16, ACCENT2, 3, -0.12, 3))
 	t.set_stylebox("hover_pressed", "MenuButtonBig", box(Color(0.02, 0.08, 0.14, 0.95), 16, ACCENT2, 3, -0.12, 3))
 	t.set_font_size("font_size", "MenuButtonBig", 30)
+	t.set_font("font", "MenuButtonBig", TITLE_FONT)
+	t.set_constant("outline_size", "MenuButtonBig", 4)
 
 	t.add_type("ToggleChip")
 	t.set_type_variation("ToggleChip", "Button")
@@ -108,6 +125,7 @@ static func _build() -> Theme:
 	t.set_stylebox("hover_pressed", "ToggleChip", box(Color(1.0, 0.52, 0.22), 12, Color(1.0, 0.85, 0.6), 2))
 	t.set_font_size("font_size", "ToggleChip", 21)
 	t.set_constant("outline_size", "ToggleChip", 3)
+	t.set_font("font", "ToggleChip", body_font(true))
 
 	# Panels.
 	var panel := box(PANEL_BG, 22, Color(ACCENT2.r, ACCENT2.g, ACCENT2.b, 0.35), 2, 0.0, 18)
@@ -154,7 +172,7 @@ static func label(text: String, size: int = 24, color: Color = TEXT, title_font:
 	var l := Label.new()
 	l.text = text
 	var ls := LabelSettings.new()
-	ls.font = TITLE_FONT if title_font else BODY_FONT
+	ls.font = TITLE_FONT if title_font else body_font()
 	ls.font_size = size
 	ls.font_color = color
 	if outline > 0:

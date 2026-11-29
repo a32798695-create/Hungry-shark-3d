@@ -74,7 +74,7 @@ const SPECIES := {
 			"color_belly": Color(0.45, 0.5, 0.58), "color_fin": Color(0.12, 0.14, 0.2),
 			"color_stripe": Color(0.0, 0.0, 0.0)},
 		"stripe_mode": 0, "iridescence": 0.4, "metallic": 0.6, "roughness": 0.3,
-		"glow_color": Color(0.25, 0.85, 1.0), "glow_strength": 4.0, "photophores": 1.0,
+		"glow_color": Color(0.25, 0.85, 1.0), "glow_strength": 7.0, "photophores": 1.0,
 		"scale_density": 30.0,
 	},
 	&"anglerfish": {
@@ -307,12 +307,11 @@ static func _build_barramundi(length: float) -> ArrayMesh:
 		return null
 	var src: Mesh = mi.mesh
 	var aabb := src.get_aabb()
-	# The model's long axis is Z with its head at +Z in mesh space; rotate 180° about Y so the
-	# head faces -Z, centre it and scale to the requested length.
+	# The model's long axis is Z with its head already at -Z in mesh space (Godot forward):
+	# centre it and scale it to the requested length.
 	var s := length / maxf(aabb.size.z, 0.001)
 	var center := aabb.get_center()
-	var xf := Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * s), Vector3.ZERO) \
-		* Transform3D(Basis(), -center)
+	var xf := Transform3D(Basis().scaled(Vector3.ONE * s), Vector3.ZERO) * Transform3D(Basis(), -center)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.append_from(src, 0, xf)

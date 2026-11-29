@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ecosystem/sharks/enemy_shark.gd" id="1_shark"]
+
+[node name="EnemyShark" type="Node3D"]
+script = ExtResource("1_shark")

@@ -5,7 +5,7 @@ extends Node3D
 const SKY_SHADER := preload("res://world/shaders/sky.gdshader")
 
 const HORIZON := Color(0.66, 0.83, 0.95)
-const UNDER_SHALLOW := Color(0.07, 0.46, 0.54)
+const UNDER_SHALLOW := Color(0.08, 0.6, 0.68)
 const UNDER_DEEP := Color(0.004, 0.03, 0.075)
 const SUN_ENERGY := 1.2
 
@@ -109,6 +109,7 @@ func _apply_above() -> void:
 	environment.fog_sun_scatter = 0.0
 	environment.fog_aerial_perspective = 0.0
 	environment.volumetric_fog_enabled = false
+	environment.background_mode = Environment.BG_SKY
 	environment.ambient_light_energy = 1.0
 	environment.background_energy_multiplier = 1.0
 	sun.light_energy = SUN_ENERGY
