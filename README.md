@@ -80,4 +80,10 @@ tools/      генератор звука (tools/audio/gen_sfx.py), провер
 ```bash
 tools/ci/check_project.sh              # импорт + прогон меню и игры без окна
 SHOTS=1 tools/ci/check_project.sh      # плюс скриншоты (Xvfb + Vulkan)
+# сквозной сценарий геймплея: еда, бой с акулой, розыск и полиция, потопление лодки,
+# смена пресетов графики, пауза, смерть и экран итогов → печатает INTEGRATION OK
+godot --headless --path . res://main/tests/integration_test.tscn
 ```
+
+У каждого модуля есть свои тестовые сцены: `world/tests/`, `player/tests/`, `ui/tests/`,
+`ecosystem/tests/`, `boats/tests/` (в Android-сборку не попадают).

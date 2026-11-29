@@ -32,7 +32,9 @@ func apply() -> void:
 		vp.msaa_3d = int(preset.get("msaa", 0)) as Viewport.MSAA
 		var scale := float(preset.get("render_scale", 1.0))
 		vp.scaling_3d_scale = scale
-		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if scale < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR
+		# FSR upscaling is Forward+ only; the Mobile renderer must use bilinear scaling.
+		var use_fsr := scale < 0.99 and is_forward_plus()
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if use_fsr else Viewport.SCALING_3D_MODE_BILINEAR
 		vp.fsr_sharpness = 0.4
 		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if int(preset.get("msaa", 0)) == 0 and scale >= 0.99 else Viewport.SCREEN_SPACE_AA_DISABLED
 	var shadows := bool(preset.get("shadows", true))
