@@ -1,6 +1,7 @@
 extends Node3D
 ## Camera-relative underwater effects: full-screen post shader, god rays and marine snow.
 ## Driven by world.gd / menu_scene.gd via update_camera().
+## v1.1: god rays fade out and the vignette deepens with WorldInfo.cave_darkness.
 
 const POST_SHADER := preload("res://world/shaders/underwater_post.gdshader")
 const RAYS_SHADER := preload("res://world/shaders/god_rays.gdshader")
@@ -165,8 +166,9 @@ func update_camera(cam_pos: Vector3, is_under: bool, depth_factor: float, tint: 
 		_set_visible(underwater)
 	if not underwater:
 		return
-	post_material.set_shader_parameter("depth_factor", depth_factor)
-	post_material.set_shader_parameter("tint", tint.lightened(0.45))
+	var dk := clampf(WorldInfo.cave_darkness, 0.0, 1.0)
+	post_material.set_shader_parameter("depth_factor", maxf(depth_factor, dk * 0.85))
+	post_material.set_shader_parameter("tint", tint.lightened(0.45 * (1.0 - dk * 0.6)))
 	snow.global_position = cam_pos
 	var cam := get_viewport().get_camera_3d()
 	var far := cam.far if cam else 300.0
@@ -177,7 +179,9 @@ func update_camera(cam_pos: Vector3, is_under: bool, depth_factor: float, tint: 
 	var d := sun_dir.normalized()
 	var refr := Vector3(d.x / 1.33, d.y, d.z / 1.33).normalized()
 	rays_material.set_shader_parameter("light_dir", refr)
-	rays_material.set_shader_parameter("intensity", 0.32 * (1.0 - smoothstep(4.0, 45.0, -cam_pos.y)) + 0.04)
+	rays_material.set_shader_parameter("intensity", (0.32 * (1.0 - smoothstep(4.0, 45.0, -cam_pos.y)) + 0.04) * (1.0 - dk))
+	if rays:
+		rays.visible = god_rays_enabled and dk < 0.97
 	rays_material.set_shader_parameter("ray_color", Color(0.62, 0.95, 1.0).lerp(Color(0.3, 0.55, 0.9), depth_factor))
 
 

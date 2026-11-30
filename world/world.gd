@@ -7,7 +7,8 @@ extends Node3D
 ##   get_sun() -> DirectionalLight3D
 ##   is_camera_underwater() -> bool
 ##   get_beach_spots() -> Array[Dictionary]   # {position, yaw, type: &"lounger"|&"towel"|&"umbrella"}
-##   get_landmarks() -> Dictionary            # named positions (pier, wreck, plane, beach_bar, towers…)
+##   get_landmarks() -> Dictionary            # named positions (pier, wreck, plane, beach_bar, towers…,
+##                                            #   v1.1: cave entrances "cave_firefly_reef", "cave_cathedral_west"…)
 ##   on_game_ready(ctx)                       # called by res://main/game.gd
 
 const TerrainBuilder := preload("res://world/terrain/terrain_builder.gd")
@@ -16,6 +17,8 @@ const Atmosphere := preload("res://world/environment/atmosphere.gd")
 const UnderwaterFX := preload("res://world/underwater/underwater_fx.gd")
 const GraphicsApplier := preload("res://world/graphics/graphics_applier.gd")
 const Decorator := preload("res://world/props/decorator.gd")
+## v1.1 cave layout (static data owned by the caves module); optional.
+const CAVE_LAYOUT_PATH := "res://caves/cave_layout.gd"
 
 ## Set false for quick tests.
 @export var build_decor := true
@@ -99,4 +102,9 @@ func get_beach_spots() -> Array:
 
 
 func get_landmarks() -> Dictionary:
-	return decor.landmarks if decor else {}
+	var out: Dictionary = decor.landmarks.duplicate() if decor else {}
+	if ResourceLoader.exists(CAVE_LAYOUT_PATH):
+		var layout: Script = load(CAVE_LAYOUT_PATH)
+		if layout:
+			out.merge(layout.call("get_landmarks"), true)
+	return out

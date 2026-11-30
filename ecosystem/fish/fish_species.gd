@@ -78,16 +78,44 @@ const SPECIES := {
 		"scale_density": 30.0,
 	},
 	&"anglerfish": {
-		"name": "Удильщик", "kind": &"deep_fish", "length": 0.9, "zones": [&"deep"],
+		"name": "Удильщик", "kind": &"deep_fish", "length": 1.0, "zones": [&"deep"],
 		"school": [1, 2], "speed": 1.0, "depth": [-70.0, -36.0], "nutrition": 1.0, "angler": true,
-		"height": 0.3, "width": 0.24, "peak": 0.32, "blunt": 0.2, "tail": 0.18, "fork": 0.0,
+		"height": 0.3, "width": 0.25, "peak": 0.3, "blunt": 0.15, "tail": 0.18, "fork": 0.0,
 		"dorsal": 0.04, "eye_scale": 0.8, "colors": {
 			"color_top": Color(0.06, 0.05, 0.07), "color_side": Color(0.16, 0.12, 0.14),
 			"color_belly": Color(0.25, 0.2, 0.22), "color_fin": Color(0.1, 0.08, 0.1),
 			"color_stripe": Color(0.3, 0.25, 0.28)},
 		"stripe_mode": 4, "stripe_count": 3.0, "iridescence": 0.0, "metallic": 0.0, "roughness": 0.55,
-		"glow_color": Color(0.55, 1.0, 0.75), "glow_strength": 9.0, "photophores": 0.0,
-		"scale_density": 12.0,
+		"glow_color": Color(0.55, 1.0, 0.75), "glow_strength": 11.0, "photophores": 0.0,
+		"glow_pulse": 0.75, "scale_density": 12.0,
+	},
+	# --- v1.1 rare cave species (kind rare_fish: bonus score). Empty "zones": spawned only by
+	# res://caves/cave_fauna.gd inside / next to the caves.
+	&"ghostfin": {
+		"name": "Призрачный светлопёр", "kind": &"rare_fish", "length": 0.55, "zones": [],
+		"school": [8, 14], "speed": 2.1, "depth": [-70.0, -5.0], "nutrition": 1.0,
+		"height": 0.13, "width": 0.05, "peak": 0.34, "blunt": 0.6, "tail": 0.34, "fork": 0.85,
+		"dorsal": 0.22, "eye_scale": 1.5, "colors": {
+			"color_top": Color(0.16, 0.26, 0.4), "color_side": Color(0.62, 0.8, 0.92),
+			"color_belly": Color(0.9, 0.96, 1.0), "color_fin": Color(0.55, 0.85, 1.0),
+			"color_stripe": Color(0.35, 1.0, 0.95)},
+		"stripe_mode": 2, "stripe_count": 1.0, "stripe_width": 0.45, "iridescence": 1.0,
+		"metallic": 0.55, "roughness": 0.22, "scale_density": 30.0,
+		"glow_color": Color(0.3, 1.0, 0.92), "glow_strength": 3.2, "photophores": 1.0,
+		"glow_stripe": 1.0, "glow_fins": 0.55, "glow_pulse": 0.35,
+	},
+	&"emberfin": {
+		"name": "Янтарный огнепёр", "kind": &"rare_fish", "length": 0.48, "zones": [],
+		"school": [8, 12], "speed": 2.0, "depth": [-70.0, -5.0], "nutrition": 1.15,
+		"height": 0.2, "width": 0.06, "peak": 0.38, "blunt": 0.55, "tail": 0.3, "fork": 0.4,
+		"dorsal": 0.3, "eye_scale": 1.3, "colors": {
+			"color_top": Color(0.35, 0.12, 0.05), "color_side": Color(0.95, 0.5, 0.15),
+			"color_belly": Color(1.0, 0.85, 0.55), "color_fin": Color(1.0, 0.6, 0.2),
+			"color_stripe": Color(1.0, 0.92, 0.45)},
+		"stripe_mode": 1, "stripe_count": 4.0, "stripe_width": 0.22, "iridescence": 0.5,
+		"metallic": 0.4, "roughness": 0.3, "scale_density": 26.0,
+		"glow_color": Color(1.0, 0.65, 0.2), "glow_strength": 3.0, "photophores": 0.0,
+		"glow_stripe": 0.9, "glow_fins": 0.8, "glow_pulse": 0.4,
 	},
 }
 
@@ -147,6 +175,9 @@ static func make_material(id: StringName) -> Material:
 	mat.set_shader_parameter("glow_color", s.get("glow_color", Color(0.3, 0.9, 1.0)))
 	mat.set_shader_parameter("glow_strength", float(s.get("glow_strength", 0.0)))
 	mat.set_shader_parameter("photophores", float(s.get("photophores", 0.0)))
+	mat.set_shader_parameter("glow_stripe", float(s.get("glow_stripe", 0.0)))
+	mat.set_shader_parameter("glow_fins", float(s.get("glow_fins", 0.0)))
+	mat.set_shader_parameter("glow_pulse", float(s.get("glow_pulse", 0.0)))
 	var big := float(spec["length"]) > 0.9
 	mat.set_shader_parameter("wiggle_speed", 5.5 if big else 9.0)
 	mat.set_shader_parameter("wiggle_amp", 0.07 if big else 0.09)
@@ -256,23 +287,35 @@ static func _build_fish(spec: Dictionary, length: float) -> ArrayMesh:
 	if spec.get("angler", false):
 		mb.part = 1.0
 		var base := Vector3(0, hh * 0.85, -L * 0.36)
-		var tip := Vector3(0, hh * 1.9, -L * 0.62)
-		var mid := Vector3(0, hh * 2.1, -L * 0.45)
-		_stalk(mb, base, mid, L * 0.012)
+		var tip := Vector3(0, hh * 1.75, -L * 0.7)
+		var mid := Vector3(0, hh * 2.25, -L * 0.48)
+		_stalk(mb, base, mid, L * 0.013)
 		_stalk(mb, mid, tip, L * 0.01)
+		# glowing esca (lure bulb) with three trailing filaments
 		mb.part = 3.0
-		mb.ellipsoid(Transform3D(Basis(), tip + Vector3(0, -L * 0.03, 0)), Vector3.ONE * L * 0.05, white, 6, 8)
-		# teeth (fangs) along the jaw
+		var esca := tip + Vector3(0, -L * 0.035, 0)
+		mb.ellipsoid(Transform3D(Basis(), esca), Vector3(L * 0.055, L * 0.068, L * 0.055), white, 6, 8)
+		for f in 3:
+			var fa := (float(f) - 1.0) * 0.7
+			_stalk(mb, esca + Vector3(0, -L * 0.05, 0), esca + Vector3(sin(fa) * L * 0.05, -L * 0.16, cos(fa) * L * 0.03), L * 0.005)
+		# protruding lower jaw
+		mb.part = 0.0
+		mb.ellipsoid(Transform3D(Basis(), Vector3(0, -hh * 0.42, -L * 0.42)), Vector3(hw * 0.75, hh * 0.22, L * 0.1), white, 5, 8)
+		# long fangs along both jaws
 		mb.part = 1.0
-		for k in 7:
-			var ang := lerpf(-0.9, 0.9, float(k) / 6.0)
-			var tz := -L * 0.5 + L * 0.03 + absf(ang) * L * 0.08
-			var tx := sin(ang) * hw * 0.55
-			_fin(mb, [
-				Vector3(tx - L * 0.01, -hh * 0.05, tz),
-				Vector3(tx, hh * 0.2, tz - L * 0.01),
-				Vector3(tx + L * 0.01, -hh * 0.05, tz),
-			], Vector3(0, 0, -1))
+		for row in 2:
+			var jy := -hh * 0.08 if row == 0 else -hh * 0.3
+			var dir := 1.0 if row == 1 else -1.0
+			for k in 8:
+				var ang := lerpf(-1.0, 1.0, float(k) / 7.0)
+				var tz := -L * 0.5 + L * 0.04 + absf(ang) * L * 0.09
+				var tx := sin(ang) * hw * 0.62
+				var th := hh * (0.34 if k % 2 == 0 else 0.22)
+				_fin(mb, [
+					Vector3(tx - L * 0.011, jy, tz),
+					Vector3(tx, jy + th * dir, tz - L * 0.012),
+					Vector3(tx + L * 0.011, jy, tz),
+				], Vector3(0, 0, -1))
 	return mb.commit()
 
 

@@ -1,5 +1,6 @@
 extends Node
-## Wanted / heat system (module 4). Eating people and sinking boats raises heat;
+## Wanted / heat system (module 4). Eating people (Edibles.HUMAN_KINDS: human,
+## police, diver), sinking boats and submarine searchlight alarms raise heat;
 ## it decays when the shark lies low (after a calm period, faster when deep).
 ## Level 0–5 is mirrored into GameState.set_wanted(level, heat01), which emits
 ## EventBus.wanted_level_changed. The boat manager dispatches police by level.
@@ -17,6 +18,7 @@ func _ready() -> void:
 	EventBus.prey_eaten.connect(_on_prey_eaten)
 	EventBus.boat_sunk.connect(_on_boat_sunk)
 	EventBus.boat_damaged.connect(_on_boat_damaged)
+	EventBus.submarine_alarm.connect(_on_submarine_alarm)
 	EventBus.game_started.connect(reset)
 	reset()
 
@@ -34,11 +36,27 @@ func add_heat(amount: float) -> void:
 	_update_level()
 
 
+## Heat per eaten person kind (v1.1: every Edibles.HUMAN_KINDS entry counts).
+const KIND_HEAT := {&"human": 14.0, &"police": 22.0, &"diver": 16.0}
+const SUB_ALARM_HEAT := 6.0
+const SUB_ALARM_COOLDOWN_MS := 4000
+
+var _last_sub_alarm_ms: int = -100000
+
+
 func _on_prey_eaten(kind: StringName, _pos: Vector3, _score: int) -> void:
-	if kind == &"human":
-		add_heat(14.0)
-	elif kind == &"police":
-		add_heat(22.0)
+	if Edibles.HUMAN_KINDS.has(kind):
+		add_heat(float(KIND_HEAT.get(kind, 14.0)))
+
+
+## v1.1: being caught in a submarine searchlight raises the heat (rate limited,
+## the beam may report every frame).
+func _on_submarine_alarm(_sub: Node3D, _pos: Vector3) -> void:
+	var now := Time.get_ticks_msec()
+	if now - _last_sub_alarm_ms < SUB_ALARM_COOLDOWN_MS:
+		return
+	_last_sub_alarm_ms = now
+	add_heat(SUB_ALARM_HEAT)
 
 
 func _on_boat_sunk(_boat: Node3D, _pos: Vector3, is_police: bool) -> void:

@@ -17,8 +17,8 @@ static var _debris_mesh: BoxMesh = null
 
 ## Camera-facing quad with one of the procedural shapes. Cached per parameter set.
 static func billboard_mesh(shape: int, additive: bool, emission: float = 1.0, softness: float = 1.5,
-		depth_darken: float = 0.6, tint: Color = Color.WHITE) -> QuadMesh:
-	var key := "%d|%s|%.2f|%.2f|%.2f|%s" % [shape, additive, emission, softness, depth_darken, tint.to_html()]
+		depth_darken: float = 0.6, tint: Color = Color.WHITE, near_fade: float = 1.6, sparkle: float = 0.0) -> QuadMesh:
+	var key := "%d|%s|%.2f|%.2f|%.2f|%s|%.2f|%.2f" % [shape, additive, emission, softness, depth_darken, tint.to_html(), near_fade, sparkle]
 	if _draw_cache.has(key):
 		return _draw_cache[key]
 	var mat := ShaderMaterial.new()
@@ -28,6 +28,8 @@ static func billboard_mesh(shape: int, additive: bool, emission: float = 1.0, so
 	mat.set_shader_parameter(&"softness", softness)
 	mat.set_shader_parameter(&"depth_darken", depth_darken)
 	mat.set_shader_parameter(&"tint", tint)
+	mat.set_shader_parameter(&"near_fade", near_fade)
+	mat.set_shader_parameter(&"sparkle", sparkle)
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE
 	q.material = mat
@@ -122,24 +124,27 @@ static func create(kind: StringName, q: float) -> GPUParticles3D:
 	var e: GPUParticles3D = null
 	match kind:
 		&"spray":
-			e = emitter(_n(64, q), 1.7, shader_material(SPRAY_SHADER, {
-				"color_a": Color(1, 1, 1, 0.95), "color_b": Color(0.74, 0.9, 1.0, 0.8),
+			# v1.1: translucent, sparkling droplets (they used to be opaque white).
+			e = emitter(_n(60, q), 1.7, shader_material(SPRAY_SHADER, {
+				"color_a": Color(0.94, 0.98, 1.0, 0.6), "color_b": Color(0.7, 0.88, 1.0, 0.45),
 				"speed_min": 3.5, "speed_max": 9.5, "spread": 0.6, "emit_radius": 0.5,
-				"gravity": 11.0, "drag": 0.4, "size_min": 0.08, "size_max": 0.24,
-			}), billboard_mesh(Shape.DROPLET, false, 1.0, 1.0, 0.25))
+				"gravity": 11.0, "drag": 0.4, "size_min": 0.07, "size_max": 0.2,
+			}), billboard_mesh(Shape.DROPLET, false, 1.15, 1.0, 0.25, Color.WHITE, 2.2, 1.0))
 		&"column":
-			e = emitter(_n(16, q), 1.0, shader_material(SPRAY_SHADER, {
-				"color_a": Color(1, 1, 1, 0.95), "color_b": Color(0.8, 0.92, 1.0, 0.85),
+			e = emitter(_n(14, q), 1.0, shader_material(SPRAY_SHADER, {
+				"color_a": Color(0.95, 0.98, 1.0, 0.6), "color_b": Color(0.8, 0.92, 1.0, 0.5),
 				"speed_min": 3.0, "speed_max": 6.5, "spread": 0.12, "emit_radius": 0.08,
-				"gravity": 12.0, "drag": 0.3, "size_min": 0.05, "size_max": 0.12,
-			}), billboard_mesh(Shape.DROPLET, false, 1.0, 1.0, 0.25))
+				"gravity": 12.0, "drag": 0.3, "size_min": 0.05, "size_max": 0.11,
+			}), billboard_mesh(Shape.DROPLET, false, 1.15, 1.0, 0.25, Color.WHITE, 2.2, 1.0))
 		&"mist":
-			e = emitter(_n(10, q), 1.6, puff_material({
-				"radius": 0.6, "spread": 75.0, "vel_min": 0.8, "vel_max": 2.6,
-				"gravity": Vector3(0, -0.8, 0), "damping": 1.2, "scale_min": 1.3, "scale_max": 2.6,
+			# v1.1: few, small, faint puffs that fade near the camera.
+			e = emitter(_n(5, q), 1.3, puff_material({
+				"radius": 0.5, "spread": 70.0, "vel_min": 0.6, "vel_max": 2.0,
+				"gravity": Vector3(0, -0.8, 0), "damping": 1.4, "scale_min": 0.8, "scale_max": 1.5,
 				"scale_curve": [Vector2(0, 0.4), Vector2(1, 1)],
-				"colors": [Color(1, 1, 1, 0.55), Color(1, 1, 1, 0.3), Color(1, 1, 1, 0.0)], "offsets": [0.0, 0.4, 1.0],
-			}), billboard_mesh(Shape.PUFF, false, 1.0, 1.5, 0.3), 0.9)
+				"colors": [Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.16), Color(1, 1, 1, 0.08), Color(1, 1, 1, 0.0)],
+				"offsets": [0.0, 0.12, 0.45, 1.0],
+			}), billboard_mesh(Shape.PUFF, false, 1.0, 1.5, 0.3, Color.WHITE, 4.0), 0.9)
 		&"bubbles":
 			e = emitter(_n(30, q), 3.6, shader_material(BUBBLE_SHADER, {}),
 				billboard_mesh(Shape.BUBBLE, false, 1.0, 1.5, 0.35), 0.75)

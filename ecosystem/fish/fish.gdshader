@@ -28,9 +28,14 @@ uniform float roughness_amount = 0.45;
 uniform vec4 glow_color : source_color = vec4(0.3, 0.9, 1.0, 1.0);
 uniform float glow_strength = 0.0;
 uniform float photophores = 0.0;
+// v1.1: glowing lateral stripe / fin edges (rare cave fish) and lure pulse (anglerfish)
+uniform float glow_stripe = 0.0;
+uniform float glow_fins = 0.0;
+uniform float glow_pulse = 0.0;
 
 varying float v_part;
 varying vec2 v_uv;
+varying float v_phase;
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -49,6 +54,7 @@ void vertex() {
 	VERTEX.y += w * amp * 0.08 * VERTEX.x;
 	v_part = UV2.x;
 	v_uv = UV;
+	v_phase = phase;
 }
 
 void fragment() {
@@ -113,5 +119,7 @@ void fragment() {
 	SPECULAR = 0.5 + eye * 0.4;
 	RIM = 0.25;
 	RIM_TINT = 0.6;
-	EMISSION = glow_color.rgb * glow_strength * (glow + ph) + base * 0.04;
+	float pulse = 1.0 - glow_pulse * (0.5 + 0.5 * sin(TIME * 2.4 + v_phase));
+	float extra = s * glow_stripe * (1.0 - fin) + fin * glow_fins * (0.45 + 0.55 * rays) * smoothstep(0.3, 1.0, uv.x + 0.4);
+	EMISSION = glow_color.rgb * glow_strength * (glow * pulse + ph + extra * (0.75 + 0.25 * pulse)) + base * 0.04;
 }

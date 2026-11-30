@@ -7,6 +7,7 @@ extends Node3D
 const SHARK_VISUAL := "res://player/shark_visual.tscn"
 const FishSpecies := preload("res://ecosystem/fish/fish_species.gd")
 const HP_SHADER := preload("res://ecosystem/sharks/hp_bar.gdshader")
+const SolidAvoid := preload("res://ecosystem/common/solid_avoid.gd")
 
 const SPECIES := {
 	&"tiger": {"name": "Тигровая акула", "tint": Color(0.78, 0.72, 0.58), "speed": 1.0, "agility": 0.55, "aggro": 1.0},
@@ -249,7 +250,10 @@ func _set_state(s: int) -> void:
 
 
 func _pick_patrol_target() -> void:
-	_target = WorldInfo.random_water_point_near(home, 40.0, _rng, 3.0, 3.0)
+	for i in 5:
+		_target = WorldInfo.random_water_point_near(home, 40.0, _rng, 3.0, 3.0)
+		if SolidAvoid.is_free(_target, 4.0 + body_length * 0.5):
+			break
 
 
 func _process(delta: float) -> void:
@@ -410,12 +414,36 @@ func _move(desired: Vector3, dt: float) -> void:
 		desired.y -= (pos.y - (WorldInfo.WATER_LEVEL - 1.3)) * 3.0
 	if not WorldInfo.is_inside_world(pos, 15.0):
 		desired += (home - pos).normalized() * 6.0
+	# v1.1: steer around cave rock (look ahead along the velocity)
+	var clear := 2.5 + body_length * 0.45
+	var sd := WorldInfo.get_solid_distance(pos)
+	if sd < clear + 8.0:
+		var ahead := pos + velocity * 0.7
+		var sa := WorldInfo.get_solid_distance(ahead)
+		var probe := pos if sd <= sa else ahead
+		var pd := minf(sd, sa)
+		if pd < clear:
+			var g := SolidAvoid.gradient(probe, pd)
+			var dn := desired.dot(g)
+			if dn < 0.0:
+				desired -= g * dn
+			desired += g * (clear - pd) * 3.5
+			if state == State.PATROL and not SolidAvoid.is_free(_target, clear):
+				_pick_patrol_target()
 	var accel := 4.0 if state == State.DODGE else (2.6 if state == State.CHARGE else 1.6)
 	var prev_dir := velocity.normalized() if velocity.length_squared() > 0.01 else -global_transform.basis.z
 	velocity = velocity.lerp(desired, clampf(dt * accel, 0.0, 1.0))
 	velocity.y = clampf(velocity.y, -velocity.length() * 0.5, velocity.length() * 0.5)
 	pos += velocity * dt
 	pos.y = clampf(pos.y, floor_y + 0.8, WorldInfo.WATER_LEVEL - 0.8)
+	var sd2 := WorldInfo.get_solid_distance(pos)
+	var hard := 0.6 + body_length * 0.18
+	if sd2 < hard:
+		var g2 := SolidAvoid.gradient(pos, sd2)
+		pos += g2 * (hard - sd2)
+		var vn := velocity.dot(g2)
+		if vn < 0.0:
+			velocity -= g2 * vn
 	global_position = WorldInfo.clamp_to_world(pos)
 	# orientation: face along velocity except while dodging (side-step)
 	var face := velocity if state != State.DODGE else -global_transform.basis.z

@@ -5,8 +5,12 @@ extends Node3D
 ## Create with:
 ##   var s := FishSchool.new(); s.setup(&"sardine", world_pos, 24); parent.add_child(s)
 ## The node keeps an identity global transform; fish positions are world space.
+## v1.1: fish steer around WorldInfo solids (cave rock). Cave schools set `roam_3d` (+ home_radius,
+## set_depth_band) BEFORE setup() so they wander in 3D inside a chamber instead of the water column.
 
 const FishSpecies := preload("res://ecosystem/fish/fish_species.gd")
+const SolidAvoid := preload("res://ecosystem/common/solid_avoid.gd")
+const SOLID_CLEARANCE := 1.4
 
 const STRIDE := 16 # 12 transform + 4 custom
 const FLEE_SPEED := 4.0 # player speed (m/s) above which fish flee
@@ -17,6 +21,10 @@ var kind: StringName = &"small_fish"
 var home: Vector3 = Vector3.ZERO
 ## Seconds between boid updates when far away (set by the manager for LOD).
 var far_mode: bool = false
+## Wander radius around home (< 0 → species default).
+var home_radius: float = -1.0
+## Wander in a 3D sphere around home (caves) instead of the whole water column.
+var roam_3d: bool = false
 
 var _pos := PackedVector3Array()
 var _vel := PackedVector3Array()
@@ -44,6 +52,7 @@ var _bounds_radius: float = 0.0
 var _size: float = 0.3
 var _nutrition_scale: float = 1.0
 var _solitary: bool = false
+var _band_override: bool = false
 
 
 func setup(species_id: StringName, center: Vector3, count: int, rng_seed: int = 0) -> void:
@@ -57,15 +66,36 @@ func setup(species_id: StringName, center: Vector3, count: int, rng_seed: int = 
 		_rng.randomize()
 	_cruise = float(spec["speed"])
 	var d: Array = spec["depth"]
-	_band = Vector2(float(d[0]), float(d[1]))
+	if not _band_override:
+		_band = Vector2(float(d[0]), float(d[1]))
 	_size = float(Edibles.nutrition(kind)["size"])
 	_nutrition_scale = float(spec.get("nutrition", 1.0))
 	_solitary = int((spec["school"] as Array)[1]) <= 3
 	_capacity = maxi(count, 1)
 	for i in count:
-		var p := WorldInfo.random_water_point_near(center, 2.0 + sqrt(float(count)) * 0.9, _rng, 0.8, 0.6)
+		var p := _spawn_point(center, 2.0 + sqrt(float(count)) * 0.9)
 		_add_fish(p)
 	_target = center
+
+
+## Overrides the species' preferred altitude band (world y).
+func set_depth_band(lo: float, hi: float) -> void:
+	_band = Vector2(lo, hi)
+	_band_override = true
+
+
+func _spawn_point(center: Vector3, radius: float) -> Vector3:
+	if roam_3d:
+		for i in 8:
+			var q := center + Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-0.6, 0.6), _rng.randf_range(-1, 1)) * radius * 0.6
+			if WorldInfo.is_open_water(q, 0.8):
+				return q
+		return center
+	for i in 4:
+		var p := WorldInfo.random_water_point_near(center, radius, _rng, 0.8, 0.6)
+		if SolidAvoid.is_free(p, 1.0):
+			return p
+	return WorldInfo.random_water_point_near(center, radius, _rng, 0.8, 0.6)
 
 
 func _ready() -> void:
@@ -105,7 +135,7 @@ func get_center() -> Vector3:
 func refill(count: int) -> void:
 	var n := mini(count, _capacity - _pos.size())
 	for i in n:
-		_add_fish(WorldInfo.random_water_point_near(_bounds_center if not _pos.is_empty() else home, 3.0, _rng, 0.8, 0.6))
+		_add_fish(_spawn_point(_bounds_center if not _pos.is_empty() else home, 3.0))
 	if _mm:
 		_mm.visible_instance_count = _pos.size()
 
@@ -133,10 +163,21 @@ func _remove_fish(i: int) -> void:
 
 
 func _pick_target() -> void:
-	var radius := 10.0 if _solitary else 26.0
-	_target = WorldInfo.random_water_point_near(home, radius, _rng, 1.5, 1.2)
-	_target.y = clampf(_target.y, maxf(_band.x, WorldInfo.get_terrain_height(_target.x, _target.z) + 1.5), _band.y)
+	var radius := home_radius if home_radius > 0.0 else (10.0 if _solitary else 26.0)
 	_retarget = _rng.randf_range(5.0, 11.0)
+	if roam_3d:
+		_target = home
+		for i in 8:
+			var q := home + Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-0.5, 0.5), _rng.randf_range(-1, 1)) * radius
+			if WorldInfo.is_open_water(q, 1.5):
+				_target = q
+				break
+		return
+	for i in 4:
+		_target = WorldInfo.random_water_point_near(home, radius, _rng, 1.5, 1.2)
+		_target.y = clampf(_target.y, maxf(_band.x, WorldInfo.get_terrain_height(_target.x, _target.z) + 1.5), _band.y)
+		if SolidAvoid.is_free(_target, 2.0):
+			break
 
 
 # ------------------------------------------------------------------ simulation
@@ -200,6 +241,8 @@ func _simulate(dt: float) -> void:
 	var max_speed := _cruise * (1.25 + _scatter * 1.6)
 	var min_speed := _cruise * 0.45
 	var stagger := _frame % 4
+	# cave rock nearby? (INF far from every solid → no per-fish work)
+	var near_solid := WorldInfo.get_solid_distance(center) < _bounds_radius + SOLID_CLEARANCE + 6.0
 	var bmin := Vector3(INF, INF, INF)
 	var bmax := Vector3(-INF, -INF, -INF)
 	for i in n:
@@ -239,9 +282,22 @@ func _simulate(dt: float) -> void:
 			var dist := away.length()
 			if dist < flee_r and dist > 0.001:
 				acc += away / dist * (1.0 - dist / flee_r) * (18.0 + p_speed * 1.5)
+		var sd := INF
+		var sg := Vector3.ZERO
+		if near_solid:
+			sd = WorldInfo.get_solid_distance(p)
+			if sd < SOLID_CLEARANCE + 1.0:
+				sg = SolidAvoid.gradient(p, sd)
+				acc += sg * (SOLID_CLEARANCE + 1.0 - sd) * 14.0
 		v += acc * dt
+		if sg != Vector3.ZERO:
+			var vn := v.dot(sg)
+			if vn < 0.0:
+				v -= sg * vn
+			if sd < SOLID_CLEARANCE * 0.4:
+				p += sg * (SOLID_CLEARANCE * 0.4 - sd)
 		# fish swim mostly horizontally
-		v.y = clampf(v.y, -v.length() * 0.45, v.length() * 0.45)
+		v.y = clampf(v.y, -v.length() * (0.45 if sg == Vector3.ZERO else 0.8), v.length() * (0.45 if sg == Vector3.ZERO else 0.8))
 		var sp := v.length()
 		if sp > max_speed:
 			v = v / sp * max_speed
@@ -314,6 +370,8 @@ func edible_consume(id: int, _eater: Node3D) -> Dictionary:
 	FX.blood(p, clampf(_size, 0.3, 1.2))
 	FX.bubbles(p, 0.4)
 	var res := Edibles.make_result(kind, p)
+	if kind == &"rare_fish":
+		EventBus.floating_text.emit(p + Vector3(0, 1.1, 0), "РЕДКАЯ РЫБА!", Color(1.0, 0.85, 0.3))
 	res["hp"] = float(res["hp"]) * _nutrition_scale
 	res["hunger"] = float(res["hunger"]) * _nutrition_scale
 	res["score"] = int(round(float(res["score"]) * _nutrition_scale))

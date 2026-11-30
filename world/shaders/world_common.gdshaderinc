@@ -1,8 +1,10 @@
 // Shared helpers for every world-module spatial shader (terrain, props).
-// Declares: caustics_tex, caustics_strength (set by world/materials/world_materials.gd).
+// Declares: caustics_tex, caustics_strength (set by world/materials/world_materials.gd) and the
+// global cave_darkness (0 open water … 1 camera deep inside a cave, written by the caves module).
 
 uniform sampler2D caustics_tex : hint_default_black, filter_linear_mipmap, repeat_enable;
 uniform float caustics_strength = 1.0;
+global uniform float cave_darkness;
 
 // Light attenuation with depth: albedo multiplier (red is absorbed first).
 vec3 wc_depth_tint(float y) {
@@ -25,5 +27,5 @@ float wc_caustics(vec3 wp, vec3 wn) {
 	float depth = -wp.y;
 	float fade = smoothstep(0.0, 1.2, depth) * (1.0 - smoothstep(6.0, 34.0, depth));
 	float up = clamp(wn.y * 1.4 - 0.2, 0.0, 1.0);
-	return c * fade * up * caustics_strength;
+	return c * fade * up * caustics_strength * (1.0 - cave_darkness);
 }
