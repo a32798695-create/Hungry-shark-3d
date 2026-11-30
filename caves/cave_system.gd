@@ -409,6 +409,9 @@ func _update_ambience(cam: Vector3) -> void:
 		var n: Node3D = _ambient_nodes[ci]
 		var d := cam.distance_to(n.global_position)
 		var p: Variant = _ambient[ci]
+		if p != null and not is_instance_valid(p):
+			p = null
+			_ambient[ci] = null
 		if p == null and d < AMBIENT_ON:
 			_ambient[ci] = Sfx.play_attached(&"cave_ambient", n, 0.0, 0.9 + 0.08 * ci)
 		elif p != null and d > AMBIENT_OFF:

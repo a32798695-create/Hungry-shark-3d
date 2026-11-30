@@ -116,7 +116,7 @@ void fragment() {
 		col = vec3(0.08, 0.07, 0.05);
 		rough = 0.08;
 		spec = 0.9;
-		em = vec3(1.0, 0.72, 0.38) * 2.4 * pw;
+		em = vec3(1.0, 0.7, 0.36) * 1.5 * pw;
 	} else if (part == 4) { // port nav light (blinking red)
 		em = vec3(1.0, 0.06, 0.03) * 5.0 * pw * step(0.45, fract(t * 0.8));
 	} else if (part == 5) { // starboard nav light (green)

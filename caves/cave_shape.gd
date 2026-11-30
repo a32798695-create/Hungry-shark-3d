@@ -19,6 +19,8 @@ const UNDER_TERRAIN := 2.5
 ## Path distance (m) over which outside light fades inside a cave.
 const EXPOSURE_FALLOFF := 6.5
 const FAR := 4.5
+## Value written below the seabed: beyond the meshing threshold, so no hidden triangles there.
+const BURIED := -6.0
 
 var id: StringName = &""
 var display_name: String = ""
@@ -251,7 +253,7 @@ func sample_slab(k: int) -> void:
 			var y := origin.y + j * cell
 			var o := i + nx * j
 			if y < th - UNDER_TERRAIN:
-				slab[o] = -1.0
+				slab[o] = BURIED
 				continue
 			# ---- rock mass (smooth union), mesa first
 			var t := y - top
@@ -597,6 +599,7 @@ func mesh_chunk(cx0: int, cx1: int, cz0: int, cz1: int) -> Dictionary:
 	var cv := PackedFloat32Array()
 	cv.resize(8)
 	var offs := PackedInt32Array([0, 1, nx, nx + 1, nxy, nxy + 1, nxy + nx, nxy + nx + 1])
+	var surf := PackedInt32Array()   # surface cells owned by this chunk (edge owners)
 	for k in range(lz0, cz1):
 		for j in lh:
 			for i in range(lx0, cx1):
@@ -639,6 +642,8 @@ func mesh_chunk(cx0: int, cx1: int, cz0: int, cz1: int) -> Dictionary:
 				var gx3 := g011.lerp(g111, lp.x)
 				var g := gx0.lerp(gx1, lp.y).lerp(gx2.lerp(gx3, lp.y), lp.z)
 				var nrm := g.normalized() if g.length_squared() > 1e-12 else Vector3.UP
+				if i >= cx0 and k >= cz0:
+					surf.append(b)
 				var wp := origin + (Vector3(i, j, k) + lp) * cell
 				var above := wp.y - terrain_at(wp.x, wp.z)
 				var ex := exposure_at(wp + nrm * maxf(cell, 1.0))
@@ -649,52 +654,50 @@ func mesh_chunk(cx0: int, cx1: int, cz0: int, cz1: int) -> Dictionary:
 	var idx := PackedInt32Array()
 	var faces := PackedVector3Array()
 	var axes: Array[Vector3] = [Vector3.RIGHT, Vector3.UP, Vector3.BACK]
-	for k in range(cz0, cz1):
-		for j in lh:
-			for i in range(cx0, cx1):
-				var b := i + nx * j + nxy * k
-				var v0 := values[b]
-				if absf(v0) > thr:
+	for b in surf:
+		var i := b % nx
+		var j := (b / nx) % ny
+		var k := b / nxy
+		var v0 := values[b]
+		var s0 := v0 < 0.0
+		for ax in 3:
+			var q := PackedInt32Array()
+			if ax == 0:
+				if i >= nx - 1 or j < 1 or k < 1 or k - 1 < lz0:
 					continue
-				var s0 := v0 < 0.0
-				for ax in 3:
-					var q := PackedInt32Array()
-					if ax == 0:
-						if i >= nx - 1 or j < 1 or k < 1 or k - 1 < lz0:
-							continue
-						if (values[b + 1] < 0.0) == s0:
-							continue
-						q = PackedInt32Array([_vi(vid, i, j - 1, k - 1, lx0, lz0, lw, lh), _vi(vid, i, j, k - 1, lx0, lz0, lw, lh),
-							_vi(vid, i, j, k, lx0, lz0, lw, lh), _vi(vid, i, j - 1, k, lx0, lz0, lw, lh)])
-					elif ax == 1:
-						if j >= ny - 1 or i < 1 or k < 1 or i - 1 < lx0 or k - 1 < lz0:
-							continue
-						if (values[b + nx] < 0.0) == s0:
-							continue
-						q = PackedInt32Array([_vi(vid, i - 1, j, k - 1, lx0, lz0, lw, lh), _vi(vid, i, j, k - 1, lx0, lz0, lw, lh),
-							_vi(vid, i, j, k, lx0, lz0, lw, lh), _vi(vid, i - 1, j, k, lx0, lz0, lw, lh)])
-					else:
-						if k >= nz - 1 or i < 1 or j < 1 or i - 1 < lx0:
-							continue
-						if (values[b + nxy] < 0.0) == s0:
-							continue
-						q = PackedInt32Array([_vi(vid, i - 1, j - 1, k, lx0, lz0, lw, lh), _vi(vid, i, j - 1, k, lx0, lz0, lw, lh),
-							_vi(vid, i, j, k, lx0, lz0, lw, lh), _vi(vid, i - 1, j, k, lx0, lz0, lw, lh)])
-					if q[0] < 0 or q[1] < 0 or q[2] < 0 or q[3] < 0:
-						continue
-					# hidden under the seabed → skip
-					if uv2[q[0]].x < -1.0 and uv2[q[1]].x < -1.0 and uv2[q[2]].x < -1.0 and uv2[q[3]].x < -1.0:
-						continue
-					var expected: Vector3 = axes[ax] if s0 else -axes[ax]
-					var a := verts[q[0]]
-					var bb := verts[q[1]]
-					var c := verts[q[2]]
-					var front := -(bb - a).cross(c - a)
-					if front.dot(expected) >= 0.0:
-						idx.append_array([q[0], q[1], q[2], q[0], q[2], q[3]])
-					else:
-						idx.append_array([q[0], q[2], q[1], q[0], q[3], q[2]])
-					faces.append_array([a, bb, c, a, c, verts[q[3]]])
+				if (values[b + 1] < 0.0) == s0:
+					continue
+				q = PackedInt32Array([_vi(vid, i, j - 1, k - 1, lx0, lz0, lw, lh), _vi(vid, i, j, k - 1, lx0, lz0, lw, lh),
+					_vi(vid, i, j, k, lx0, lz0, lw, lh), _vi(vid, i, j - 1, k, lx0, lz0, lw, lh)])
+			elif ax == 1:
+				if j >= ny - 1 or i < 1 or k < 1 or i - 1 < lx0 or k - 1 < lz0:
+					continue
+				if (values[b + nx] < 0.0) == s0:
+					continue
+				q = PackedInt32Array([_vi(vid, i - 1, j, k - 1, lx0, lz0, lw, lh), _vi(vid, i, j, k - 1, lx0, lz0, lw, lh),
+					_vi(vid, i, j, k, lx0, lz0, lw, lh), _vi(vid, i - 1, j, k, lx0, lz0, lw, lh)])
+			else:
+				if k >= nz - 1 or i < 1 or j < 1 or i - 1 < lx0:
+					continue
+				if (values[b + nxy] < 0.0) == s0:
+					continue
+				q = PackedInt32Array([_vi(vid, i - 1, j - 1, k, lx0, lz0, lw, lh), _vi(vid, i, j - 1, k, lx0, lz0, lw, lh),
+					_vi(vid, i, j, k, lx0, lz0, lw, lh), _vi(vid, i - 1, j, k, lx0, lz0, lw, lh)])
+			if q[0] < 0 or q[1] < 0 or q[2] < 0 or q[3] < 0:
+				continue
+			# hidden under the seabed → skip
+			if uv2[q[0]].x < -1.0 and uv2[q[1]].x < -1.0 and uv2[q[2]].x < -1.0 and uv2[q[3]].x < -1.0:
+				continue
+			var expected: Vector3 = axes[ax] if s0 else -axes[ax]
+			var a := verts[q[0]]
+			var bb := verts[q[1]]
+			var c := verts[q[2]]
+			var front := -(bb - a).cross(c - a)
+			if front.dot(expected) >= 0.0:
+				idx.append_array([q[0], q[1], q[2], q[0], q[2], q[3]])
+			else:
+				idx.append_array([q[0], q[2], q[1], q[0], q[3], q[2]])
+			faces.append_array([a, bb, c, a, c, verts[q[3]]])
 	out["verts"] = verts
 	out["normals"] = norms
 	out["uv2"] = uv2

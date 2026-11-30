@@ -399,7 +399,9 @@ func _think(dt: float) -> void:
 			_turn_max = 1.1
 			_want_y = pp.y
 			_mouth_target = clampf(_state_t / 0.7, 0.2, 0.75)
-			if _state_t > (0.55 if _enraged else 0.75):
+			var ff := get_forward()
+			var facing := Vector2(ff.x, ff.z).normalized().dot(Vector2(aim.x, aim.z).normalized())
+			if (_state_t > (0.55 if _enraged else 0.75) and facing > 0.9) or _state_t > 2.2:
 				_set_state(State.CHARGE)
 		State.CHARGE:
 			if not have:
@@ -494,9 +496,9 @@ func _try_bite() -> bool:
 		return false
 	var mouth := get_mouth_position()
 	var pc := _player_closest(mouth)
-	if mouth.distance_to(pc) > body_length * 0.1 + 0.9:
+	if mouth.distance_to(pc) > body_length * 0.12 + 1.2:
 		return false
-	if get_forward().dot((pc - global_position).normalized()) < 0.45:
+	if get_forward().dot((pc - global_position).normalized()) < 0.35:
 		return false
 	_bite(mouth)
 	return true
@@ -529,7 +531,7 @@ func _check_ram() -> bool:
 	var head := global_position + fwd * body_length * 0.45
 	var pp := player.global_position
 	var c := Geometry3D.get_closest_point_to_segment(pp, global_position, head)
-	if pp.distance_to(c) > body_length * 0.11 + 0.9:
+	if pp.distance_to(c) > body_length * 0.12 + 1.2:
 		return false
 	_ram_cd = 1.2
 	var side := pp - global_position
@@ -580,7 +582,8 @@ func _move(dt: float) -> void:
 	var want_yaw := atan2(-dir.x, -dir.z)
 	var dyaw := wrapf(want_yaw - _yaw, -PI, PI)
 	var target_rate := clampf(dyaw * 1.6, -_turn_max, _turn_max)
-	_yaw_rate = move_toward(_yaw_rate, target_rate, 1.6 * dt)
+	var yaw_accel := 3.5 if state == State.WINDUP else 1.6
+	_yaw_rate = move_toward(_yaw_rate, target_rate, yaw_accel * dt)
 	_yaw = wrapf(_yaw + _yaw_rate * dt, -PI, PI)
 	var dy := want_y - pos.y
 	var want_pitch := clampf(atan2(dy, 8.0 + _speed), -0.5, 0.5)

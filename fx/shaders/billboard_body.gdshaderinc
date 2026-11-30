@@ -64,7 +64,7 @@ void fragment() {
 		float hl = 1.0 - smoothstep(0.0, 0.3, length(uv - vec2(-0.25, 0.3)));
 		float tw = 0.5 + 0.5 * sin(TIME * 23.0 + v_seed * 61.0 + v_age * 9.0);
 		float spk = hl * (1.0 + sparkle * tw * tw * 2.5);
-		a = body * 0.32 + rim * 0.38 + hl * 0.75;
+		a = body * 0.4 + rim * 0.16 + hl * 0.7;
 		col = mix(col, vec3(1.0), clamp(hl * 0.8 + rim * 0.25, 0.0, 1.0)) * (1.0 + spk * sparkle * 0.9);
 	} else if (shape == 4) {
 		float core = pow(clamp(1.0 - r, 0.0, 1.0), 2.5);

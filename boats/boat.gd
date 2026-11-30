@@ -399,6 +399,9 @@ func _setup_surface(L: float, B: float) -> void:
 		_surf_pts.append(Vector2(-0.42 * B, 0.0))
 		_surf_pts.append(Vector2(0.42 * B, 0.0))
 	else:
+		if L > 14.0:
+			# Long hulls: 5 stations so short waves average out like on a real ship.
+			zs = [-0.42, -0.21, 0.0, 0.21, 0.42]
 		for zf in zs:
 			for xf in xs:
 				_surf_pts.append(Vector2(float(xf) * B, float(zf) * L))

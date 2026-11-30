@@ -9,7 +9,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 #include "res://boss/shaders/mega_deform.gdshaderinc"
 
 uniform vec4 top_color : source_color = vec4(0.085, 0.1, 0.115, 1.0);
-uniform vec4 mid_color : source_color = vec4(0.24, 0.26, 0.28, 1.0);
+uniform vec4 mid_color : source_color = vec4(0.2, 0.22, 0.24, 1.0);
 uniform vec4 belly_color : source_color = vec4(0.76, 0.75, 0.7, 1.0);
 uniform vec4 mouth_color : source_color = vec4(0.38, 0.05, 0.07, 1.0);
 uniform vec4 gill_color : source_color = vec4(0.1, 0.012, 0.02, 1.0);
@@ -211,9 +211,9 @@ void fragment() {
 	rough = mix(rough, 0.3, mouth);
 	rough += (n2 - 0.5) * 0.08;
 	ROUGHNESS = clamp(rough, 0.05, 1.0);
-	SPECULAR = 0.6;
+	SPECULAR = 0.5;
 	METALLIC = 0.0;
-	CLEARCOAT = 0.5 * (1.0 - mouth) * (1.0 - gill_core);
+	CLEARCOAT = 0.28 * (1.0 - mouth) * (1.0 - gill_core);
 	CLEARCOAT_ROUGHNESS = 0.2;
 	vec3 nm = texture(detail_normal, vec2(u * 44.0, v * 12.0)).rgb * 2.0 - 1.0;
 	nm.xy *= (1.0 - mouth) * (1.0 - fresh * 0.6) * 0.8;
@@ -224,7 +224,7 @@ void fragment() {
 	AO = ao;
 	AO_LIGHT_AFFECT = 0.4;
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	RIM = 0.22 * (1.0 - mouth);
+	RIM = 0.1 * (1.0 - mouth);
 	RIM_TINT = 0.4;
 	EMISSION = flash_color.rgb * flash * (0.3 + fres);
 }

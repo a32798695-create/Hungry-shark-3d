@@ -14,11 +14,11 @@ void vertex() {
 
 void fragment() {
 	float edge = abs(dot(normalize(NORMAL), normalize(VIEW)));
-	edge = edge * edge;
+	edge = pow(edge, 2.6);
 	float along = clamp(v_along, 0.0, 1.0);
 	float fade = pow(1.0 - along, 1.6) * smoothstep(0.0, 0.05, along + 0.01);
 	float dist = length(VERTEX);
 	float near_f = smoothstep(0.4, 3.5, dist) * (1.0 - smoothstep(45.0, 95.0, dist));
 	ALBEDO = beam_color.rgb;
-	ALPHA = clamp(intensity * edge * fade * near_f * 0.3, 0.0, 1.0);
+	ALPHA = clamp(intensity * edge * fade * near_f * 0.17, 0.0, 1.0);
 }
