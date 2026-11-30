@@ -14,6 +14,8 @@ extends RefCounted
 ##   path (fly-through camera path), shafts (fake light shafts through skylights).
 
 const VERSION := 3
+## Radius (m) around each entrance kept free of seabed decoration.
+const ENTRANCE_CLEARING := 9.0
 
 
 static func P(x: float, d: float, y: float) -> Vector3:
@@ -200,7 +202,8 @@ static func get_landmarks() -> Dictionary:
 	return out
 
 
-## 2D signed distance (metres, negative inside) from (x, z) to the nearest cave footprint.
+## 2D signed distance (metres, negative inside) from (x, z) to the nearest cave footprint
+## (or entrance clearing).
 ## The world decorator skips seabed props where this is < margin.
 static func footprint_distance(x: float, z: float) -> float:
 	if _boxes.is_empty():
@@ -220,4 +223,8 @@ static func footprint_distance(x: float, z: float) -> float:
 		var qx := (x - float(m["cx"])) / float(m["rx"])
 		var qz := (d - float(m["cd"])) / float(m["rd"])
 		best = minf(best, (sqrt(qx * qx + qz * qz) - 1.0) * minf(float(m["rx"]), float(m["rd"])))
+		# keep a clearing in front of every entrance so the mouths stay visible
+		for e in (defs[i]["entrances"] as Array):
+			var ep: Vector3 = e["pos"]
+			best = minf(best, Vector2(x - ep.x, z - ep.z).length() - ENTRANCE_CLEARING)
 	return best
