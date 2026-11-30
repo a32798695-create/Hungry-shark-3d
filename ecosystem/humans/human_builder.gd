@@ -39,6 +39,12 @@ const HAT_CAP := 2
 const HAT_POLICE := 3
 const HAT_SAILOR := 4
 const HAT_SWIMCAP := 5
+const HAT_BEANIE := 6   # v1.1 fisherman knit cap
+
+## v1.1 extra gear geometry (part of the mesh cache key).
+const GEAR_NONE := 0
+const GEAR_FISHERMAN := 1   # rubber boots + bib-overall straps
+const GEAR_SCIENTIST := 2   # lab coat tails + collar + badge / pen
 
 static var _mesh_cache: Dictionary = {}
 static var _material: ShaderMaterial
@@ -83,11 +89,11 @@ static func create_skeleton(female: bool) -> Skeleton3D:
 
 
 ## Geometry key → cached ArrayMesh.
-static func get_mesh(female: bool, hair: int, hat: int, glasses: bool, police: bool) -> ArrayMesh:
-	var key := "%d_%d_%d_%d_%d" % [int(female), hair, hat, int(glasses), int(police)]
+static func get_mesh(female: bool, hair: int, hat: int, glasses: bool, police: bool, gear: int = GEAR_NONE) -> ArrayMesh:
+	var key := "%d_%d_%d_%d_%d_%d" % [int(female), hair, hat, int(glasses), int(police), gear]
 	if _mesh_cache.has(key):
 		return _mesh_cache[key]
-	var m := _build(female, hair, hat, glasses, police)
+	var m := _build(female, hair, hat, glasses, police, gear)
 	_mesh_cache[key] = m
 	return m
 
@@ -104,7 +110,7 @@ static func _global_rest(female: bool) -> Array:
 	return g
 
 
-static func _build(female: bool, hair: int, hat: int, glasses: bool, police: bool) -> ArrayMesh:
+static func _build(female: bool, hair: int, hat: int, glasses: bool, police: bool, gear: int = GEAR_NONE) -> ArrayMesh:
 	var mb := MeshBuilder.new()
 	mb.use_bones = true
 	mb.use_uv2 = true
@@ -211,6 +217,10 @@ static func _build(female: bool, hair: int, hat: int, glasses: bool, police: boo
 			mb.ring(Transform3D(I, hc + Vector3(0, 0.055, 0.0)), 0.1, 0.13, 0.03, w, 16)
 		HAT_SWIMCAP:
 			mb.ellipsoid(Transform3D(I, hc + Vector3(0, 0.03, 0.01)), Vector3(0.1, 0.103, 0.109), w, 8, 12)
+		HAT_BEANIE:
+			mb.ellipsoid(Transform3D(I, hc + Vector3(0, 0.05, 0.008)), Vector3(0.106, 0.1, 0.114), w, 8, 12)
+			mb.cylinder(Transform3D(I, hc + Vector3(0, 0.022, 0.008)), 0.05, 0.112, 0.11, w, 14, false)
+			mb.ellipsoid(Transform3D(I, hc + Vector3(0, 0.15, 0.01)), Vector3(0.028, 0.022, 0.028), w, 4, 6)
 	if glasses:
 		mb.part = Z_GLASSES
 		for s in [-1.0, 1.0]:
@@ -272,8 +282,57 @@ static func _build(female: bool, hair: int, hat: int, glasses: bool, police: boo
 		mb.part = Z_FOOT
 		mb.ellipsoid(Transform3D(I, Vector3(kp.x, 0.035, -0.04)), Vector3(0.043, 0.036, 0.115), w, 6, 10)
 
+	if gear == GEAR_FISHERMAN:
+		_fisherman_gear(mb, g, female)
+	elif gear == GEAR_SCIENTIST:
+		_scientist_gear(mb, g, female)
+
 	var mesh := mb.commit()
 	return mesh
+
+
+## Rubber boots (shoe colour, up to below the knee) + bib straps (bottom colour).
+static func _fisherman_gear(mb: MeshBuilder, g: Array, female: bool) -> void:
+	var w := Color.WHITE
+	var I := Basis()
+	for side in [-1.0, 1.0]:
+		var sh: int = B_SHIN_L if side < 0.0 else B_SHIN_R
+		var kp: Vector3 = g[sh]
+		mb.bone = sh
+		mb.part = Z_FOOT
+		mb.loft(Transform3D(I, Vector3(kp.x, 0, kp.z)), [
+			[0.03, 0.05, 0.05, w], [kp.y - 0.38, 0.05, 0.052, w], [kp.y - 0.2, 0.066, 0.066, w],
+			[kp.y - 0.1, 0.072, 0.072, w], [kp.y - 0.09, 0.064, 0.064, w]], 10, true, false)
+		mb.ellipsoid(Transform3D(I, Vector3(kp.x, 0.045, -0.05)), Vector3(0.052, 0.045, 0.13), w, 6, 10)
+		# straps over the shoulders (bottom colour → Z_PELVIS zone)
+		mb.bone = B_CHEST
+		mb.part = Z_PELVIS
+		var sx: float = side * (0.07 if female else 0.08)
+		mb.box(Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(sx, 1.34, -0.116)), Vector3(0.035, 0.26, 0.012), w)
+		mb.box(Transform3D(Basis(Vector3.RIGHT, -0.1), Vector3(sx, 1.33, 0.118)), Vector3(0.035, 0.28, 0.012), w)
+		mb.box(Transform3D(I, Vector3(sx, 1.47, 0.0)), Vector3(0.036, 0.012, 0.2), w)
+	# bib pocket + buckles
+	mb.part = Z_ACCENT
+	mb.box(Transform3D(I, Vector3(0, 1.22, -0.124)), Vector3(0.1, 0.07, 0.01), w)
+
+
+## Lab coat: tails around the hips (top colour), collar, badge and a pen.
+static func _scientist_gear(mb: MeshBuilder, g: Array, female: bool) -> void:
+	var w := Color.WHITE
+	var I := Basis()
+	mb.bone = B_HIPS
+	var hw := 0.19 if female else 0.18
+	mb.part = Z_ABDOMEN
+	mb.loft(Transform3D(I, Vector3.ZERO), [
+		[0.66, hw * 1.18, 0.15, w], [0.8, hw * 1.12, 0.14, w], [0.95, hw * 1.04, 0.13, w],
+		[1.06, hw * 0.92, 0.12, w]], 14, false, false)
+	mb.bone = B_CHEST
+	for side in [-1.0, 1.0]:
+		mb.box(Transform3D(Basis(Vector3.FORWARD, side * 0.35), Vector3(side * 0.06, 1.46, -0.085)), Vector3(0.07, 0.06, 0.02), w)
+	mb.part = Z_ACCENT
+	mb.box(Transform3D(I, Vector3(-0.08, 1.27, -0.125)), Vector3(0.05, 0.07, 0.008), w)
+	mb.part = Z_PISTOL
+	mb.box(Transform3D(I, Vector3(0.085, 1.3, -0.122)), Vector3(0.01, 0.08, 0.01), w)
 
 
 ## Loft whose rings carry a zone id instead of a colour: [y, rx, rz, zone].

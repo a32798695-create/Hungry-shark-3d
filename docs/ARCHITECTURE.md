@@ -195,3 +195,131 @@ Look at a few frames with the Read tool. Headless runs do not compile shaders �
 run to catch shader errors. Zero `SCRIPT ERROR` / `Parse Error` / shader compile errors is required.
 GDScript must be Godot-4 syntax with static typing where reasonable; avoid `:=` inference from
 Variant-returning calls (use explicit types), it is the most common parse error.
+
+---
+
+# v1.1 update — boss, new vessels, submarine & divers, caves
+
+Everything above still applies (contracts, validation workflow, "build node trees in code",
+original designs only, Russian UI text, mobile budgets). v1.1 adds modules and reassigns folders.
+
+## v1.1 folder ownership (strict)
+
+| Folder | Owner |
+|---|---|
+| `core/`, `main/`, `docs/`, `project.godot`, `export_presets.cfg`, `assets/`, `tools/` | integrator (lead) |
+| `boss/` (new), `player/`, `ui/` | **A — Megalodon** (boss model/AI/spawner, boss HUD, player hooks) |
+| `boats/`, `fx/`, `ecosystem/humans/` | **B — fishing & research vessels, boat-height fix, splash fix** |
+| `subs/` (new) | **C — submarine & divers** (divers have their OWN model in `subs/`, not `ecosystem/humans`) |
+| `caves/` (new), `world/`, `ecosystem/` (except `ecosystem/humans/`) | **D — caves & deep fauna** (+ world-side cave darkness) |
+
+Read-only for everyone else. If you need a change in a folder you do not own, put the request in
+your final report instead of editing it.
+
+## New module entry scenes (instanced by `main/game.gd`, `on_game_ready(ctx)` optional)
+
+| Path | Owner | ctx key |
+|---|---|---|
+| `res://caves/cave_system.tscn` | D | `caves` (instanced right after the world) |
+| `res://subs/sub_manager.tscn` | C | `subs` |
+| `res://boss/boss_manager.tscn` | A | `boss` |
+
+New boat types are spawned by the existing `res://boats/boat_manager.tscn` (B).
+
+## New core APIs (already implemented by the lead)
+
+* **EventBus** (see `core/event_bus.gd`): `boss_spawned`, `boss_engaged`, `boss_disengaged`,
+  `boss_health_changed`, `boss_defeated`, `net_torn`, `shark_photographed`, `buoy_destroyed`,
+  `sonic_pulse(origin, radius, strength)`, `submarine_alarm`, `submarine_destroyed`, `diver_alerted`,
+  `cave_entered(cave_name)`, `cave_exited(cave_name)`.
+* **Edibles kinds**: `diver`, `rare_fish`, `giant_jellyfish`, `megalodon`; `Edibles.HUMAN_KINDS`
+  = human, police, diver (wanted heat / panic).
+* **GameSettings preset keys**: `local_light_distance` (Light3D `distance_fade_begin`, cull beyond),
+  `local_light_shadows`, `max_local_lights` (per module budget), `light_beams` (fake volumetric
+  cones), `cave_detail` (0..1). LOW/MEDIUM must stay cheap (target 60 fps on a mid-range phone,
+  e.g. Redmi Note 14): no shadowed local lights, ≤ 2–4 local lights, no new full-screen passes.
+* **WorldInfo solids registry**: `register_solid(id, aabb, sdf: Callable(Vector3)->float)`,
+  `unregister_solid(id)`, `get_solid_distance(pos)`, `is_inside_solid(pos, margin)`,
+  `is_open_water(pos, margin)`. Caves register their rock SDF here; every NPC that swims near the
+  seabed (divers, submarine, fish, enemy sharks, megalodon) should steer away when
+  `get_solid_distance(pos) < clearance`. Cheap outside the AABBs.
+* **WorldInfo.cave_darkness** (0..1, written by the caves module from the camera position) and the
+  global shader uniform `cave_darkness` (declare `global uniform float cave_darkness;` in a shader to
+  read it).
+* **Sfx names**: `boss_alarm`, `boss_roar`, `sonar_ping`, `sub_alarm` (loop), `ultrasonic`,
+  `camera_shutter`, `net_tear`, `motor_crank`, `metal_creak`, `cave_ambient` (loop).
+
+## Cross-module contracts added in v1.1
+
+### Player additions (A implements in `player/shark.gd`)
+```gdscript
+func trigger_frenzy(duration: float = -1.0) -> void   # start FRENZY now (default duration)
+func heal_full() -> void
+func apply_stun(duration: float, push: Vector3 = Vector3.ZERO) -> void  # brief loss of control
+```
+The player listens to `EventBus.sonic_pulse`: inside `radius` → stun (~1 s × strength), push away
+from `origin`, HUD distortion ripple. The HUD flashes white + «ВАС СФОТОГРАФИРОВАЛИ!» on
+`shark_photographed`, shows «ТРЕВОГА! ПРОЖЕКТОР» on `submarine_alarm`, the cave name on `cave_entered`.
+
+### Megalodon (A) — group `boss`, `damageable`
+`max_hp = 1000`, body length = exactly 3 × `player.get_body_length()`. Implements `apply_damage`,
+`get_hit_radius`, `is_dead`. Bites the player for 60–80 HP, ram charges (+ `apply_knockback`).
+Spawn rule: when the player crosses from the reef into the deep zone (`WorldInfo.get_zone`) roll
+30% (cooldown, max one boss alive). It appears in the open ocean in a patrol band 20–30 m beyond the
+start of the deep zone (`d = ZONE_REEF_END + 20…30`, i.e. the "shoreline" of the open ocean — the
+reef drop-off), cruising at the surface so its huge dorsal fin is visible from afar; alarm sound +
+HUD proximity indicator. Defeat → `GameState.register_kill(&"megalodon", …)` with a huge score,
+`player.heal_full()`, `player.trigger_frenzy()`, `EventBus.boss_defeated`.
+
+### Surface vessels (B) — fishing boat & research vessel
+Spawned by `boat_manager`, groups `boat`, `damageable`. ALL surface hulls (tourist, police, fishing,
+research) must keep their waterline glued to `WorldInfo.get_water_height` (analytic heave / pitch /
+roll from sampled wave heights; impulses only add temporary tilt) unless sinking / capsizing, and must
+spawn exactly at the surface. Fishermen / scientists are `ecosystem/humans/human.tscn` with new
+outfits `&"fisherman"` / `&"scientist"` (B adds them). Nets: provider in group `edible`
+(kind `fish` / `small_fish` for netted fish) + `damageable` (tearing). Research vessel: crane,
+bathyscaphe, antennas, radar, containers; scientists photograph (`shark_photographed`), drop research
+buoys (`damageable`, `buoy_destroyed` when broken), siren + `sonic_pulse` when the hull is attacked.
+The wanted system also adds heat for `Edibles.HUMAN_KINDS` and `submarine_alarm`.
+
+### Submarine & divers (C) — `subs/`
+Submarine: group `submarine`, `damageable`; patrols the reef/deep zones below the surface;
+`SpotLight3D` searchlights (distance-faded per preset, fake volumetric beam cones when
+`light_beams`), spinning propeller + bubbles, transparent dome / portholes with visible operators,
+sparks / dents / underwater smoke on damage, sinks to the seabed when destroyed
+(`submarine_destroyed`). Catching the shark in a beam → `submarine_alarm` + `Sfx sub_alarm`.
+Divers: groups of 2–3 at mid depth (wetsuit, tank, fins, mask, flashlight), explore the seabed,
+flee to the surface when they see the shark or hear it boosting nearby (`diver_alerted`, more
+bubbles, flailing). Edible kind `diver` (implements `edible_query` / `edible_consume`).
+
+### Caves & deep fauna (D) — `caves/`, `world/`, `ecosystem/`
+2–3 large caves built into the reef drop-off wall and the deep zone: separate rock meshes (the
+terrain is a heightfield) with tunnels, hidden passages, vaults, stalactites, glowing crystals /
+bioluminescence; StaticBody3D collision on layer 1; rock SDF registered with `WorldInfo`;
+`WorldInfo.cave_darkness` from the camera → world atmosphere / fog / sun dim so no sunlight inside;
+`cave_entered` / `cave_exited`; rare cave fauna (anglerfish with lures, giant glowing jellyfish,
+rare fish schools with bonus score). Lights distance-faded and budgeted by `max_local_lights`.
+
+## v1.1 APIs added by the modules (as delivered)
+
+* **Boats** (`boats/boat.gd`): `boat_type` adds `&"fishing"` (9 m trawler, tearable net) and
+  `&"research"` (20 m, 950 HP). New calls: `set_engine_running`, `is_engine_running`, `flee_from`,
+  `hold_station`, `cruise_to`, `get_state_name`, `get_surface_error()` (hull origin vs. mean water
+  height). Afloat hulls are posed analytically on the waves (`boats/scripts/wave_sampler.gd`, an exact
+  fast copy of the WorldInfo wave function); impulses become damped heave/tilt offsets.
+  `boat_manager`: `get_fishing_boats()`, `get_research_vessels()`.
+* **FX** (all v1.0 signatures unchanged): `light_flash`, `camera_flash`, `sonic_ring`, `smoke_puff`,
+  and the local-light budget `register_local_light(light, priority)` / `set_local_light_on(light, on)`.
+* **Humans** (`ecosystem/humans/`): outfits `&"fisherman"`, `&"scientist"`; modes `&"fish"`,
+  `&"photo"`, `&"crank"`, `&"scared"`; calls `drop_prop()`, `get_prop_point()`, `has_prop()`.
+* **Megalodon** (`boss/`): manager `force_spawn(at)`, `get_boss()`, `is_boss_alive()`; boss
+  `force_engage()`, `is_engaged()`, `get_hp_ratio()`, `get_body_length()`; exports `spawn_chance`,
+  `band_min`/`band_max`, `defeat_score`. Player: `trigger_frenzy`, `heal_full`, `apply_stun`,
+  `is_stunned`.
+* **Subs** (`subs/`): manager `spawn_submarine(ref, pos)`, `spawn_diver_group(ref, pos, count)`;
+  submarine `is_alarmed()`, `is_wreck()`, `get_lamp_transforms()`; shared light budget in
+  `subs/sub_lights.gd`. Submarine hulls are AnimatableBody3D on layer 1 (the shark bumps into them).
+* **Caves** (`caves/`): `get_caves()` → `[{id, name, center, aabb, entrances}]`,
+  `get_current_cave_name()`, `get_darkness()`, `get_landmarks()`; solids `cave_firefly`,
+  `cave_cathedral`, `cave_moon`. Ecosystem NPCs steer with `ecosystem/common/solid_avoid.gd`.
+* **WorldInfo.time** stops while the SceneTree is paused (waves freeze with floating objects).

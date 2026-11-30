@@ -3,17 +3,26 @@ extends Node3D
 ## Keeps 3–6 civilian boats cruising around the player (respawning sunk / far
 ## ones out of view) and spawns police boats according to the wanted level
 ## (1 boat per level, max 4); extra police leave when the heat drops.
+## v1.1: 1–3 fishing boats in the coastal / mid zones (shallows + reef) and at most
+## one research vessel in the deep zone; budgets scale with creature_density.
 
 const BOAT_SCENE := preload("res://boats/boat.tscn")
 const WantedSystem := preload("res://boats/scripts/wanted_system.gd")
 const CIVILIAN_TYPES := [&"rowboat", &"speedboat", &"speedboat", &"yacht"]
 const MAX_POLICE := 4
+## v1.1 work vessels: shore-distance bands (m) they are spawned in.
+const FISHING_BAND := Vector2(30.0, 160.0)
+const RESEARCH_BAND := Vector2(WorldInfo.ZONE_REEF_END + 30.0, WorldInfo.ZONE_REEF_END + 170.0)
 
 @export var auto_spawn: bool = true
 
 var wanted: Node
 var civilian_target: int = 5
+var fishing_target: int = 2
+var research_target: int = 1
 var _civilians: Array[RigidBody3D] = []
+var _fishing: Array[RigidBody3D] = []
+var _research: Array[RigidBody3D] = []
 var _police: Array[RigidBody3D] = []
 var _player: Node3D = null
 var _maint_t: float = 0.5
@@ -28,8 +37,15 @@ func _ready() -> void:
 	wanted = WantedSystem.new()
 	wanted.name = "WantedSystem"
 	add_child(wanted)
+	_update_budgets()
+	EventBus.quality_changed.connect(func(_l: int) -> void: _update_budgets())
+
+
+func _update_budgets() -> void:
 	var dens := float(GameSettings.get_q("creature_density", 1.0))
 	civilian_target = clampi(roundi(3.0 + (dens - 0.5) / 0.75 * 3.0), 3, 6)
+	fishing_target = clampi(roundi(dens * 2.0), 1, 3)
+	research_target = 1 if dens >= 0.5 else 0
 
 
 func on_game_ready(ctx: Dictionary) -> void:
@@ -48,6 +64,7 @@ func _physics_process(delta: float) -> void:
 	if _maint_t <= 0.0:
 		_maint_t = 1.0
 		_maintain_civilians()
+		_maintain_work_boats()
 	_maintain_police(delta)
 
 
@@ -81,6 +98,10 @@ func _spawn_initial() -> void:
 	while _civilians.size() < civilian_target:
 		if not _spawn_civilian(false):
 			break
+	# a fishing boat in sight early on
+	var pf := _find_spot_band(pp + fwd * 55.0, 0.0, 45.0, 6.0, FISHING_BAND, false)
+	if pf != Vector3.INF:
+		_fishing.append(spawn_boat(&"fishing", pf, _rng.randf() * TAU, true))
 
 
 func _spawn_civilian(out_of_view: bool) -> bool:
@@ -94,7 +115,7 @@ func _spawn_civilian(out_of_view: bool) -> bool:
 
 
 func _maintain_civilians() -> void:
-	_civilians = _civilians.filter(func(b: RigidBody3D) -> bool: return is_instance_valid(b) and not b.is_queued_for_deletion())
+	_civilians.assign(_civilians.filter(func(b: Variant) -> bool: return is_instance_valid(b) and not (b as Node).is_queued_for_deletion()))
 	var pp := _player.global_position
 	var cam := get_viewport().get_camera_3d()
 	for b: RigidBody3D in _civilians.duplicate():
@@ -112,8 +133,41 @@ func _maintain_civilians() -> void:
 		_spawn_civilian(true)
 
 
+func _maintain_work_boats() -> void:
+	_fishing.assign(_fishing.filter(func(b: Variant) -> bool: return is_instance_valid(b) and not (b as Node).is_queued_for_deletion()))
+	_research.assign(_research.filter(func(b: Variant) -> bool: return is_instance_valid(b) and not (b as Node).is_queued_for_deletion()))
+	var pp := _player.global_position
+	var cam := get_viewport().get_camera_3d()
+	for list: Array[RigidBody3D] in [_fishing, _research]:
+		for b: RigidBody3D in list.duplicate():
+			if b.call("is_dead"):
+				continue
+			var far: bool = b.global_position.distance_to(pp) > (300.0 if b.get("boat_type") == &"fishing" else 360.0)
+			if far and (cam == null or not cam.is_position_in_frustum(b.global_position)):
+				list.erase(b)
+				b.queue_free()
+	var alive_f := 0
+	for b in _fishing:
+		if not b.call("is_dead"):
+			alive_f += 1
+	if alive_f < fishing_target:
+		var p := _find_spot_band(pp, 70.0, 200.0, 6.0, FISHING_BAND, true)
+		if p != Vector3.INF:
+			_fishing.append(spawn_boat(&"fishing", p, _rng.randf() * TAU, true))
+	var alive_r := 0
+	for b in _research:
+		if not b.call("is_dead"):
+			alive_r += 1
+	# at most one research vessel, only while the player is out towards the deep zone
+	var d := WorldInfo.get_shore_distance(pp.x, pp.z)
+	if alive_r < mini(research_target, 1) and _research.is_empty() and d > WorldInfo.ZONE_SHALLOWS_END + 40.0:
+		var pr := _find_spot_band(pp, 90.0, 230.0, 30.0, RESEARCH_BAND, true, 40.0)
+		if pr != Vector3.INF:
+			_research.append(spawn_boat(&"research", pr, _rng.randf() * TAU))
+
+
 func _maintain_police(delta: float) -> void:
-	_police = _police.filter(func(b: RigidBody3D) -> bool: return is_instance_valid(b) and not b.is_queued_for_deletion())
+	_police.assign(_police.filter(func(b: Variant) -> bool: return is_instance_valid(b) and not (b as Node).is_queued_for_deletion()))
 	var pp := _player.global_position
 	var active: Array[RigidBody3D] = []
 	for b in _police:
@@ -171,6 +225,26 @@ func _find_spot_near(center: Vector3, radius: float, min_depth: float) -> Vector
 	return _find_spot(center, 10.0, 60.0, min_depth, false)
 
 
+## Like _find_spot, restricted to a shore-distance band (x = min d, y = max d).
+func _find_spot_band(center: Vector3, rmin: float, rmax: float, min_depth: float, band: Vector2,
+		avoid_view: bool, clearance: float = 16.0) -> Vector3:
+	var cam := get_viewport().get_camera_3d()
+	for attempt in 40:
+		var a := _rng.randf() * TAU
+		var r := _rng.randf_range(rmin, rmax)
+		var p := center + Vector3(cos(a), 0.0, sin(a)) * r
+		var d := WorldInfo.get_shore_distance(p.x, p.z)
+		if d < band.x or d > band.y:
+			continue
+		if not WorldInfo.is_inside_world(p, 30.0) or WorldInfo.get_depth(p.x, p.z) < min_depth or not _clear_of_boats(p, clearance):
+			continue
+		p.y = 0.0
+		if avoid_view and cam and attempt < 30 and cam.is_position_in_frustum(p):
+			continue
+		return p
+	return Vector3.INF
+
+
 func _spot_ok(p: Vector3, min_depth: float) -> bool:
 	return WorldInfo.is_inside_world(p, 25.0) and WorldInfo.get_depth(p.x, p.z) >= min_depth \
 		and WorldInfo.get_shore_distance(p.x, p.z) > 20.0 and _clear_of_boats(p, 14.0)
@@ -189,3 +263,11 @@ func get_civilians() -> Array[RigidBody3D]:
 
 func get_police() -> Array[RigidBody3D]:
 	return _police
+
+
+func get_fishing_boats() -> Array[RigidBody3D]:
+	return _fishing
+
+
+func get_research_vessels() -> Array[RigidBody3D]:
+	return _research

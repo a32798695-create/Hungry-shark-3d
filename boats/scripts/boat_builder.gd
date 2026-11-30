@@ -38,7 +38,23 @@ const SPECS := {
 		"cockpit_depth": 0.68, "mass": 1400.0, "hp": 170.0, "max_speed": 12.5, "turn": 1.15,
 		"fwd_drag": 0.33, "score": 450, "wood": false,
 	},
+	# v1.1
+	&"fishing": {
+		"length": 9.0, "beam": 3.2, "draft": 0.7, "freeboard": 1.15, "bow_rise": 0.6,
+		"deadrise": 0.32, "bow_fullness": 0.66, "stern_taper": 0.14, "round_bilge": true,
+		"cockpit_depth": 0.8, "mass": 7500.0, "hp": 260.0, "max_speed": 6.2, "turn": 0.7,
+		"fwd_drag": 0.42, "score": 320, "wood": false,
+	},
+	&"research": {
+		"length": 20.0, "beam": 5.8, "draft": 1.5, "freeboard": 2.1, "bow_rise": 0.9,
+		"deadrise": 0.32, "bow_fullness": 0.78, "stern_taper": 0.05, "round_bilge": false,
+		"cockpit_depth": 0.95, "mass": 120000.0, "hp": 950.0, "max_speed": 4.6, "turn": 0.45,
+		"fwd_drag": 0.5, "score": 1200, "wood": false,
+	},
 }
+
+const FISHING_BUILDER := "res://boats/scripts/fishing_builder.gd"
+const RESEARCH_BUILDER := "res://boats/scripts/research_builder.gd"
 
 const SPEED_STRIPES := [
 	Color(0.78, 0.08, 0.1), Color(0.06, 0.16, 0.42), Color(0.0, 0.48, 0.55),
@@ -177,10 +193,22 @@ static func build(boat: Node3D, type: StringName, rng: RandomNumberGenerator) ->
 	var info := {
 		"spec": sp, "seats": [], "officer_spots": [], "motors": [], "hull_materials": [],
 		"debris_color": Color(0.92, 0.92, 0.9), "hit_sound": &"metal_hit", "light_bar": {},
+		"lamps": [], "crew_spots": [],
 	}
 	_setup_materials(batch, sp, rng, info)
+	var sub: Variant = null
+	if type == &"fishing":
+		sub = load(FISHING_BUILDER)
+	elif type == &"research":
+		sub = load(RESEARCH_BUILDER)
+	if sub != null:
+		sub.materials(batch, sp, rng, info)
 	_build_hull(batch, sp)
+	if sub != null:
+		sub.build(batch, sp, rng, info, boat)
 	match type:
+		&"fishing", &"research":
+			pass
 		&"rowboat":
 			_rowboat(batch, sp, rng, info, boat)
 		&"yacht":
@@ -784,4 +812,5 @@ static func _physics_info(sp: Dictionary, info: Dictionary) -> void:
 	info["com"] = Vector3(0, -float(sp["draft"]) * 0.55, L * 0.04)
 	info["stern_local"] = Vector3(0, -float(sp["draft"]) - 0.15, L * 0.5 + 0.2)
 	info["bow_local"] = Vector3(0, gunwale_y(sp, 0.0) * 0.5, -L * 0.5)
-	info["smoke_local"] = Vector3(0, gunwale_y(sp, 1.0) + 0.7, L * 0.5 + 0.2)
+	if not info.has("smoke_local"):
+		info["smoke_local"] = Vector3(0, gunwale_y(sp, 1.0) + 0.7, L * 0.5 + 0.2)

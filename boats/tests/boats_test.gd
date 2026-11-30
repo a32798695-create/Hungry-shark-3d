@@ -70,7 +70,11 @@ func _manager_test() -> void:
 			for i in 5:
 				GameState.register_kill(&"human", player.global_position, 100)],
 		[9.0, func():
-			print("TEST manager civilians=", m.get_civilians().size(), " police=", m.get_police().size(), " wanted=", GameState.wanted_level)],
+			print("TEST manager civilians=", m.get_civilians().size(), " police=", m.get_police().size(), " wanted=", GameState.wanted_level,
+				" fishing=", m.get_fishing_boats().size())
+			player.global_position = Vector3(0, -2, 235)],
+		[13.0, func():
+			print("TEST manager deep: fishing=", m.get_fishing_boats().size(), " research=", m.get_research_vessels().size())],
 	]
 
 

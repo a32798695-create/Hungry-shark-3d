@@ -14,6 +14,8 @@ extends Node
 ##        gunshot, bullet_water, bullet_hit, scream, gull, wood_crack, metal_hit,
 ##        explosion, hurt, frenzy, combo, ui_click, bubbles, heartbeat,
 ##        engine (loop), siren (loop)
+##   v1.1: boss_alarm, boss_roar, sonar_ping, ultrasonic, camera_shutter, net_tear,
+##         motor_crank, metal_creak, sub_alarm (loop), cave_ambient (loop)
 ## Ambience (surf above water / muffled rumble under water) and the low-pass
 ## "underwater" filter are driven automatically from the current camera position.
 
@@ -26,8 +28,12 @@ const VARIANTS := {
 	&"metal_hit": 1, &"music_game": 1, &"music_menu": 1, &"scream": 3, &"siren": 1,
 	&"splash_big": 1, &"splash_small": 2, &"tail_slap": 1, &"ui_click": 1, &"whoosh": 1,
 	&"wood_crack": 2,
+	# v1.1
+	&"boss_alarm": 1, &"boss_roar": 1, &"sonar_ping": 1, &"sub_alarm": 1, &"ultrasonic": 1,
+	&"camera_shutter": 1, &"net_tear": 1, &"motor_crank": 1, &"metal_creak": 1, &"cave_ambient": 1,
 }
-const LOOPS: Array[StringName] = [&"engine", &"siren", &"ambient_surf", &"ambient_underwater", &"music_menu", &"music_game"]
+const LOOPS: Array[StringName] = [&"engine", &"siren", &"ambient_surf", &"ambient_underwater", &"music_menu",
+	&"music_game", &"sub_alarm", &"cave_ambient"]
 
 ## Per-sound mix: db offset, unit_size (m at which volume is 0 dB), max_distance (m).
 const MIX := {
@@ -39,6 +45,10 @@ const MIX := {
 	&"bite": [-1.0, 12.0, 120.0], &"chomp": [-2.0, 12.0, 120.0], &"crunch": [-3.0, 10.0, 110.0],
 	&"gulp": [-4.0, 8.0, 80.0], &"hurt": [-2.0, 10.0, 100.0], &"combo": [-6.0, 10.0, 100.0],
 	&"frenzy": [-3.0, 10.0, 100.0], &"ui_click": [-10.0, 10.0, 60.0], &"heartbeat": [-4.0, 10.0, 60.0],
+	&"boss_alarm": [0.0, 30.0, 400.0], &"boss_roar": [2.0, 30.0, 300.0], &"sonar_ping": [-6.0, 25.0, 250.0],
+	&"sub_alarm": [-8.0, 15.0, 160.0], &"ultrasonic": [-2.0, 25.0, 200.0], &"camera_shutter": [-6.0, 8.0, 70.0],
+	&"net_tear": [-2.0, 10.0, 110.0], &"motor_crank": [-4.0, 10.0, 120.0], &"metal_creak": [-3.0, 18.0, 200.0],
+	&"cave_ambient": [-6.0, 25.0, 120.0],
 }
 const POOL_3D := 24
 const POOL_2D := 10

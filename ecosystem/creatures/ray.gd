@@ -131,7 +131,7 @@ func _think(delta: float) -> void:
 			global_position.y = lerpf(p.y, floor_y + 0.07, clampf(delta * 2.0, 0.0, 1.0))
 			if _rest_timer <= 0.0 or _threat > 0.2:
 				_resting = false
-				_target = WorldInfo.random_water_point_near(home, 14.0, _rng, 0.5, 1.0)
+				_target = free_point_near(home, 14.0, 0.5, 1.0)
 				_target.y = WorldInfo.get_terrain_height(_target.x, _target.z) + 0.6
 				if _threat > 0.2:
 					FX.sand_puff(p, 0.6)
@@ -149,7 +149,7 @@ func _think(delta: float) -> void:
 	else:
 		_retarget -= delta
 		if _retarget <= 0.0 or p.distance_to(_target) < 3.0:
-			_target = WorldInfo.random_water_point_near(home, 30.0, _rng, 4.0, 2.5)
+			_target = free_point_near(home, 30.0, 4.0, 2.5)
 			_retarget = _rng.randf_range(8.0, 16.0)
 		var desired := (_target - p).normalized() * cruise_speed
 		if _threat > 0.0:

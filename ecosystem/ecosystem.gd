@@ -4,6 +4,8 @@ extends Node3D
 ## point when there is no player), spawning them only in the right medium and
 ## despawning what drifts too far away. Budgets scale with
 ## GameSettings.get_q("creature_density").
+## v1.1: never spawns inside WorldInfo solids (cave rock). Rare cave fauna (anglerfish in caves,
+## giant jellyfish, rare glowing schools) is spawned by res://caves/cave_fauna.gd.
 
 const FishSchool := preload("res://ecosystem/fish/fish_school.gd")
 const FishSpecies := preload("res://ecosystem/fish/fish_species.gd")
@@ -177,6 +179,8 @@ func _spawn_school(focus: Vector3, initial: bool) -> int:
 		if lo >= hi:
 			continue
 		p.y = _rng.randf_range(lo, hi)
+		if WorldInfo.is_inside_solid(p, 3.0):
+			continue
 		var range_: Array = spec["school"]
 		var count := _rng.randi_range(int(range_[0]), int(range_[1]))
 		count = maxi(1, int(round(count * clampf(_density, 0.5, 1.2))))
@@ -262,6 +266,9 @@ func _spawn_creature(key: String, focus: Vector3, initial: bool) -> Node3D:
 				node = Crab.new()
 				p.y = floor_y
 		if node == null:
+			continue
+		if WorldInfo.is_inside_solid(p, 2.5):
+			node.free()
 			continue
 		node.name = key.capitalize()
 		_root_creatures.add_child(node)
@@ -396,6 +403,8 @@ func _spawn_shark(focus: Vector3, initial: bool) -> Node3D:
 		if floor_y > -8.0:
 			continue
 		p.y = _rng.randf_range(maxf(floor_y + 3.0, -35.0), -3.0)
+		if WorldInfo.is_inside_solid(p, 6.0):
+			continue
 		var sh := SHARK_SCENE.instantiate() as Node3D
 		var species_list := [&"tiger", &"hammerhead", &"mako", &"great_white"]
 		var sp: StringName = species_list[_rng.randi() % species_list.size()]

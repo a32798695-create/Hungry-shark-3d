@@ -54,6 +54,13 @@ const WAVES: Array = [
 
 ## Seconds; drives the waves. Mirrored into the global shader uniform `wave_time`.
 var time: float = 0.0
+## v1.1: 0 = open water … 1 = deep inside a cave (written by the caves module from the
+## camera position; mirrored into the global shader uniform `cave_darkness`).
+var cave_darkness: float = 0.0
+
+## v1.1: solid obstacles that the heightfield cannot express (caves, arches, big wrecks).
+## id -> {"aabb": AABB, "sdf": Callable(Vector3) -> float (signed distance, < 0 inside rock)}
+var _solids: Dictionary = {}
 
 var _noise: FastNoiseLite
 var _detail: FastNoiseLite
@@ -76,8 +83,52 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	time += delta
+	# Waves freeze with the rest of the game while paused; otherwise floating objects
+	# (paused) would lag behind the water and jump when the game resumes.
+	if not get_tree().paused:
+		time += delta
 	RenderingServer.global_shader_parameter_set(&"wave_time", time)
+	RenderingServer.global_shader_parameter_set(&"cave_darkness", cave_darkness)
+
+
+# ------------------------------------------------------------------ v1.1 solid obstacles
+
+## Register a solid volume (e.g. a cave rock mass). `sdf(pos)` returns the signed distance
+## to the rock surface in metres (negative inside rock). Only queried inside `aabb`.
+func register_solid(id: StringName, aabb: AABB, sdf: Callable) -> void:
+	_solids[id] = {"aabb": aabb, "sdf": sdf}
+
+
+func unregister_solid(id: StringName) -> void:
+	_solids.erase(id)
+
+
+## Signed distance to the nearest registered solid (INF when far from all of them).
+## Cheap when `pos` is outside every AABB, so NPC steering may call it per frame.
+func get_solid_distance(pos: Vector3) -> float:
+	var best := INF
+	for id in _solids:
+		var s: Dictionary = _solids[id]
+		var box: AABB = s["aabb"]
+		if not box.grow(2.0).has_point(pos):
+			continue
+		var c: Callable = s["sdf"]
+		if c.is_valid():
+			best = minf(best, float(c.call(pos)))
+	return best
+
+
+func is_inside_solid(pos: Vector3, margin: float = 0.0) -> bool:
+	return get_solid_distance(pos) < margin
+
+
+## Free water (not land, not under the seabed, not inside a registered solid).
+func is_open_water(pos: Vector3, margin: float = 0.5) -> bool:
+	if pos.y > WATER_LEVEL - margin * 0.5:
+		return false
+	if pos.y < get_terrain_height(pos.x, pos.z) + margin:
+		return false
+	return not is_inside_solid(pos, margin)
 
 
 # ------------------------------------------------------------------ shoreline / terrain

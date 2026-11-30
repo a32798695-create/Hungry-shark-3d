@@ -78,6 +78,8 @@ var _time := 0.0
 var _last_damage_source := ""
 var _air_time := 0.0
 var _hurt_cd := 0.0
+var _stun_t := 0.0
+var _stun_total := 0.0
 
 
 func _ready() -> void:
@@ -107,6 +109,7 @@ func _ready() -> void:
 	hunger = max_hunger
 	stamina = max_stamina
 	_apply_orientation()
+	EventBus.sonic_pulse.connect(_on_sonic_pulse)
 
 
 # ------------------------------------------------------------------ public API (contract)
@@ -153,6 +156,51 @@ func apply_knockback(impulse: Vector3) -> void:
 
 func is_dead() -> bool:
 	return _dead
+
+
+## v1.1: start FRENZY right now (duration <= 0 → default FRENZY_DURATION). Extends a running one.
+func trigger_frenzy(duration: float = -1.0) -> void:
+	if _dead:
+		return
+	var d := FRENZY_DURATION if duration <= 0.0 else duration
+	if is_frenzy():
+		_frenzy_time = maxf(_frenzy_time, d)
+		return
+	_start_frenzy(d)
+
+
+## v1.1: restore HP, hunger and stamina to full.
+func heal_full() -> void:
+	if _dead:
+		return
+	var before := hp
+	hp = max_hp
+	hunger = max_hunger
+	stamina = max_stamina
+	_exhausted = false
+	if hp > before:
+		EventBus.player_healed.emit(hp - before, hp, max_hp)
+	_emit_stats()
+
+
+## v1.1: brief loss of control (input ignored, no boost / bite) + optional push impulse.
+func apply_stun(duration: float, push: Vector3 = Vector3.ZERO) -> void:
+	if _dead:
+		return
+	if duration > 0.0:
+		_stun_t = maxf(_stun_t, duration)
+		_stun_total = maxf(_stun_t, 0.01)
+	if push.length_squared() > 0.0001:
+		apply_knockback(push)
+
+
+func is_stunned() -> bool:
+	return _stun_t > 0.0
+
+
+## 1 right after a stun → 0 when control returns.
+func get_stun_ratio() -> float:
+	return clampf(_stun_t / maxf(_stun_total, 0.01), 0.0, 1.0)
 
 
 func is_underwater() -> bool:
@@ -268,6 +316,11 @@ func _physics_process(delta: float) -> void:
 		_process_dead(delta)
 		return
 	var input := _read_input()
+	if _stun_t > 0.0:
+		# Stunned: disoriented twitching instead of the player's input.
+		_stun_t = maxf(0.0, _stun_t - delta)
+		input = Vector2(sin(_time * 17.0) * 0.35, sin(_time * 11.0) * 0.15)
+		_bite_requested = false
 	_update_timers(delta)
 	_update_boost(input, delta)
 
@@ -326,7 +379,7 @@ func _update_timers(delta: float) -> void:
 
 
 func _update_boost(input: Vector2, delta: float) -> void:
-	var want := (_touch_boost or Input.is_action_pressed(&"boost")) and _state == State.SWIM
+	var want := (_touch_boost or Input.is_action_pressed(&"boost")) and _state == State.SWIM and _stun_t <= 0.0
 	var can := not _exhausted and stamina > 0.5
 	var now := want and can
 	if now != _boosting:
@@ -551,6 +604,8 @@ func _die(cause: String) -> void:
 func _cause_from(source: Node) -> String:
 	if source == null:
 		return "Погибла"
+	if source.is_in_group(&"boss"):
+		return "Растерзана мегалодоном"
 	if source.is_in_group(&"enemy_shark"):
 		return "Побеждена акулой"
 	if source.is_in_group(&"police_boat") or source.is_in_group(&"boat"):
@@ -771,14 +826,14 @@ func _combo_multiplier() -> float:
 	return 1.0 + minf(maxf(_combo - 1, 0), 15) * 0.1
 
 
-func _start_frenzy() -> void:
-	_frenzy_time = FRENZY_DURATION
+func _start_frenzy(duration: float = FRENZY_DURATION) -> void:
+	_frenzy_time = duration
 	_frenzy_meter = 1.0
 	stamina = max_stamina
 	_exhausted = false
 	if visual:
 		visual.call("set_glow", 1.0, Color(1.0, 0.6, 0.12))
-	EventBus.frenzy_started.emit(FRENZY_DURATION)
+	EventBus.frenzy_started.emit(duration)
 	EventBus.show_message.emit("БЕЗУМИЕ!", Color(1.0, 0.72, 0.12), 2.2)
 	Sfx.play(&"frenzy")
 	FX.shake(0.5, 0.5)
@@ -841,6 +896,23 @@ func _update_fx(delta: float) -> void:
 		if _bubble_t <= 0.0:
 			_bubble_t = 0.16
 			FX.bubbles(p - fwd * body_length * 0.3, 0.5)
+
+
+## v1.1: research-vessel ultrasonic repeller. Inside `radius` → stun (~1 s × strength,
+## stronger near the origin) and a push away from the origin.
+func _on_sonic_pulse(origin: Vector3, radius: float, strength: float) -> void:
+	if _dead or radius <= 0.0 or strength <= 0.0:
+		return
+	var off := global_position - origin
+	var d := off.length()
+	if d > radius:
+		return
+	var k := 1.0 - 0.5 * clampf(d / radius, 0.0, 1.0)
+	var dir := off / d if d > 0.05 else -get_forward()
+	apply_stun(clampf(1.0 * strength * k, 0.2, 3.0), dir * (9.0 * strength * k) + Vector3.UP * (1.5 * strength * k))
+	FX.shake(clampf(0.25 + 0.25 * strength * k, 0.2, 0.6), 0.5)
+	GameSettings.vibrate(int(clampf(60.0 * strength, 30.0, 150.0)))
+	EventBus.floating_text.emit(global_position + Vector3.UP * 1.6, "ОГЛУШЕНА!", Color(0.55, 0.9, 1.0))
 
 
 func _emit_stats() -> void:

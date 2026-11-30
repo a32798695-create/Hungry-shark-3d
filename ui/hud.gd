@@ -7,6 +7,8 @@ const UITheme = preload("res://ui/ui_theme.gd")
 const TouchControls = preload("res://ui/hud/touch_controls.gd")
 const StatBars = preload("res://ui/hud/stat_bars.gd")
 const WantedStars = preload("res://ui/hud/wanted_stars.gd")
+const BossHud = preload("res://ui/hud/boss_hud.gd")
+const AlertLayer = preload("res://ui/hud/alert_layer.gd")
 const SettingsPanelScene = preload("res://ui/settings_panel.tscn")
 const SCREEN_FX_SHADER = preload("res://ui/shaders/screen_fx.gdshader")
 
@@ -14,6 +16,8 @@ const KIND_NAMES := {
 	&"small_fish": "Рыбы", &"fish": "Рыбы", &"big_fish": "Рыбы", &"deep_fish": "Глубоководные рыбы",
 	&"jellyfish": "Медузы", &"crab": "Крабы", &"turtle": "Черепахи", &"ray": "Скаты",
 	&"bird": "Птицы", &"human": "Люди", &"police": "Полицейские", &"shark": "Акулы",
+	&"diver": "Дайверы", &"rare_fish": "Редкие рыбы", &"giant_jellyfish": "Гигантские медузы",
+	&"megalodon": "Мегалодоны",
 }
 const ZONE_NAMES := {&"beach": "ПЛЯЖ", &"shallows": "МЕЛКОВОДЬЕ", &"reef": "РИФ", &"deep": "ГЛУБИНА"}
 
@@ -36,6 +40,8 @@ var _message: Label
 var _warning: Label
 var _oxygen_bar: ProgressBar
 var _fps_label: Label
+var _boss_hud: Control
+var _alerts: Control
 var _pause_overlay: Control
 var _pause_panel: Control
 var _settings: Control
@@ -88,6 +94,8 @@ func on_game_ready(ctx: Dictionary) -> void:
 func _set_player(p: Node3D) -> void:
 	player = p
 	_touch.set("player", p)
+	_boss_hud.set("player", p)
+	_alerts.set("player", p)
 
 
 # ================================================================== build
@@ -176,6 +184,15 @@ func _build() -> void:
 
 	_fps_label = UITheme.label("", 16, Color(0.8, 1.0, 0.8), false, 4)
 	_root.add_child(_fps_label)
+
+	# v1.1: boss bar / proximity arrow, alerts (photo flash, searchlight, caves, sonic ripple).
+	_boss_hud = BossHud.new()
+	_boss_hud.name = "BossHud"
+	_root.add_child(_boss_hud)
+	_alerts = AlertLayer.new()
+	_alerts.name = "Alerts"
+	_root.add_child(_alerts)
+	_alerts.call("attach_ripple", _root)
 
 	_build_pause()
 	_build_game_over()
@@ -307,6 +324,10 @@ func _layout() -> void:
 	_settings.position = Vector2(vp.x * 0.5 - 320.0, 24)
 	_settings.size = Vector2(640, vp.y - 48.0)
 	_fx_mat.set_shader_parameter(&"aspect", vp.x / maxf(vp.y, 1.0))
+	_boss_hud.set("safe_left", _safe.x)
+	_boss_hud.set("safe_right", _safe.y)
+	_boss_hud.call("layout", vp)
+	_alerts.call("layout", vp)
 
 
 # ================================================================== signals

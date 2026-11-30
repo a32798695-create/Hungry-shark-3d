@@ -2,6 +2,10 @@ extends Node3D
 ## Base class for solitary edible sea creatures (turtle, ray, jellyfish, crab).
 ## Subclasses override _build() (create meshes), _think(delta) (movement) and
 ## _animate(delta). Group: "edible". Faces -Z.
+## v1.1: clamp_in_water() also keeps the creature out of WorldInfo solids (cave rock) and
+## _pick_target() / free_point_near() never choose targets inside rock.
+
+const SolidAvoid := preload("res://ecosystem/common/solid_avoid.gd")
 
 var kind: StringName = &"fish"
 var nutrition_scale: float = 1.0
@@ -15,6 +19,10 @@ var velocity: Vector3 = Vector3.ZERO
 var dead: bool = false
 ## Set by the manager when far from the player (cheaper updates).
 var far_mode: bool = false
+## Distance kept from cave rock (WorldInfo solids).
+var solid_clearance: float = 1.2
+## Wander radius around `home`.
+var home_radius: float = 18.0
 
 var _rng := RandomNumberGenerator.new()
 var _target: Vector3 = Vector3.ZERO
@@ -75,8 +83,18 @@ func _animate(_delta: float) -> void:
 
 
 func _pick_target() -> void:
-	_target = WorldInfo.random_water_point_near(home, 18.0, _rng, 1.5, 1.0)
+	_target = free_point_near(home, home_radius, 1.5, 1.0)
 	_retarget = _rng.randf_range(6.0, 12.0)
+
+
+## Random water point near `center` that is not inside / against cave rock.
+func free_point_near(center: Vector3, radius: float, floor_gap: float, surface_gap: float) -> Vector3:
+	var p := center
+	for i in 6:
+		p = WorldInfo.random_water_point_near(center, radius, _rng, floor_gap, surface_gap)
+		if SolidAvoid.is_free(p, solid_clearance + 1.5):
+			return p
+	return p
 
 
 # ------------------------------------------------------------------ helpers
@@ -106,6 +124,24 @@ func clamp_in_water(floor_gap: float = 0.6, surface_gap: float = 0.4) -> void:
 	else:
 		p.y = clampf(p.y, floor_y, top)
 	global_position = WorldInfo.clamp_to_world(p)
+	_avoid_solids()
+
+
+## Slides along / pushes out of cave rock; re-targets when the goal lies behind a wall.
+func _avoid_solids() -> void:
+	var p := global_position
+	var d := WorldInfo.get_solid_distance(p)
+	if d >= solid_clearance + 1.0:
+		return
+	var g := SolidAvoid.gradient(p, d)
+	var vn := velocity.dot(g)
+	if vn < 0.0:
+		velocity -= g * vn * 1.3
+	velocity += g * maxf(solid_clearance + 1.0 - d, 0.0) * 0.12
+	if d < solid_clearance * 0.6:
+		global_position = p + g * (solid_clearance * 0.6 - d)
+	if (_target - p).dot(g) < 0.0 and not SolidAvoid.is_free(_target, solid_clearance):
+		_pick_target()
 
 
 func away_from_player() -> Vector3:

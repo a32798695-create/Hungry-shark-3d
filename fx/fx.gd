@@ -14,10 +14,16 @@ extends Node
 ##    vertex shader rides the waves and animates by `wave_time` (CPU only writes
 ##    an instance when a patch is spawned).
 ##  * Camera shake writes ONLY Camera3D.h_offset / v_offset.
+##  * v1.1: budgeted local lights (register_local_light): distance fade from
+##    GameSettings "local_light_distance", at most "max_local_lights" lit at once
+##    (nearest / highest priority win), shadows only if "local_light_shadows".
+##    Splash mist is sparse and faint, droplets are translucent sparkles, and every
+##    billboard particle fades out near the camera so a splash never covers the view.
 
 const Factory := preload("res://fx/fx_factory.gd")
 const FOAM_SHADER := preload("res://fx/shaders/surface_foam.gdshader")
 const TRACER_SHADER := preload("res://fx/shaders/tracer.gdshader")
+const SONIC_SHADER := preload("res://fx/shaders/sonic_ring.gdshader")
 
 const POOL_SIZES := {
 	&"spray": 8, &"column": 8, &"mist": 5, &"bubbles": 10, &"blood_cloud": 6, &"blood_spray": 4,
@@ -28,6 +34,8 @@ const FOAM_INSTANCES := 256
 const TRACER_POOL := 16
 const MUZZLE_POOL := 8
 const LIGHT_POOL := 3
+const FLARE_POOL := 4
+const SONIC_POOL := 3
 const SHAKE_MAX_OFFSET := Vector2(0.55, 0.4)
 ## Surface patch types for surface_patch().
 enum Patch { FOAM, RING, OIL, BLOOD }
@@ -47,6 +55,12 @@ var _muzzles: Array = []             # {"node": MeshInstance3D, "t"}
 var _muzzle_next: int = 0
 var _lights: Array = []              # {"node": OmniLight3D, "t", "dur", "energy"}
 var _light_next: int = 0
+var _flares: Array = []              # {"node": MeshInstance3D, "t"} white camera flashes
+var _flare_next: int = 0
+var _sonics: Array = []              # {"node": MeshInstance3D, "t", "dur", "radius"}
+var _sonic_next: int = 0
+var _local_lights: Array[Light3D] = []
+var _ll_timer: float = 0.0
 
 var _trauma: float = 0.0
 var _trauma_decay: float = 1.5
@@ -95,6 +109,8 @@ func _process(delta: float) -> void:
 	_update_shake(delta)
 	_update_tracers(delta)
 	_update_lights(delta)
+	_update_sonics(delta)
+	_update_local_lights(delta)
 
 
 # =================================================================== public API
@@ -106,11 +122,12 @@ func splash(pos: Vector3, size: float = 1.0) -> void:
 	var s := clampf(size, 0.15, 5.0)
 	var wy := WorldInfo.get_water_height(pos.x, pos.z)
 	var p := Vector3(pos.x, wy + 0.05, pos.z)
-	_fire(&"spray", p, sqrt(s), 0.35 + 0.3 * s, 0.75 + 0.35 * s)
-	if s >= 0.6:
-		_fire(&"mist", p + Vector3.UP * 0.3 * s, s, clampf(0.4 + 0.3 * s, 0.2, 1.0), 0.6 + 0.5 * s)
+	_fire(&"spray", p, sqrt(s), 0.3 + 0.25 * s, 0.7 + 0.25 * s)
+	# Thin, sparse mist only for real splashes (v1.1: it used to fill the screen).
+	if s >= 0.9:
+		_fire(&"mist", p + Vector3.UP * 0.25 * sqrt(s), sqrt(s), clampf(0.25 + 0.2 * s, 0.2, 0.8), 0.55 + 0.2 * s)
 	if s >= 1.6:
-		_fire(&"column", p, sqrt(s) * 1.25, 1.0, 1.0 + 0.3 * s)
+		_fire(&"column", p, sqrt(s) * 1.15, 0.8, 0.9 + 0.2 * s)
 	surface_patch(p, 0.6 + 0.9 * s, 1.6 + 0.6 * s, Patch.RING, 0.9)
 	surface_patch(p, 0.5 + 0.6 * s, 2.5 + 0.8 * s, Patch.FOAM, 0.75)
 
@@ -316,6 +333,77 @@ func create_fire_emitter(strength: float = 1.0) -> GPUParticles3D:
 	return Factory.looping_fire(_q, strength)
 
 
+## v1.1: short puff of dark exhaust smoke (engine start attempts, sputtering motors).
+func smoke_puff(pos: Vector3, amount: float = 1.0) -> void:
+	if not _ok():
+		return
+	var a := clampf(amount, 0.2, 2.0)
+	_fire(&"smoke", pos, 0.45 * a, clampf(0.25 * a, 0.1, 0.6), 0.45 * a)
+
+
+## v1.1: short point-light flash (explosions, camera flashes, lamps). Budgeted.
+func light_flash(pos: Vector3, color: Color = Color.WHITE, energy: float = 4.0, light_range: float = 8.0,
+		duration: float = 0.12) -> void:
+	if not _ok():
+		return
+	_flash(pos, color, energy, light_range, duration)
+
+
+## v1.1: photo camera flash: white star billboard + a brief cold light.
+func camera_flash(pos: Vector3, strength: float = 1.0) -> void:
+	if not _ok() or _flares.is_empty():
+		return
+	var f: Dictionary = _flares[_flare_next]
+	_flare_next = (_flare_next + 1) % _flares.size()
+	var node: MeshInstance3D = f["node"]
+	node.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.55 * clampf(strength, 0.3, 2.0)), pos)
+	node.visible = true
+	f["t"] = 0.09
+	_flash(pos, Color(0.92, 0.96, 1.0), 5.0 * strength, 9.0, 0.12)
+
+
+## v1.1: ultrasonic repeller pulse: expanding translucent shell (above and below
+## water) + a ring on the surface + bubbles at the emitter.
+func sonic_ring(origin: Vector3, radius: float = 25.0, duration: float = 1.2) -> void:
+	if not _ok() or _sonics.is_empty():
+		return
+	var d: Dictionary = _sonics[_sonic_next]
+	_sonic_next = (_sonic_next + 1) % _sonics.size()
+	var node: MeshInstance3D = d["node"]
+	node.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.5), origin)
+	node.set_instance_shader_parameter(&"progress", 0.0)
+	node.visible = true
+	d["t"] = 0.0
+	d["dur"] = maxf(duration, 0.2)
+	d["radius"] = maxf(radius, 1.0)
+	var wy := WorldInfo.get_water_height(origin.x, origin.z)
+	surface_patch(Vector3(origin.x, wy, origin.z), radius * 0.75, duration * 1.6, Patch.RING, 1.0)
+	if origin.y < wy:
+		bubbles(origin, 1.4)
+
+
+## v1.1: registers a Light3D owned by the caller into the shared local-light budget.
+## FX only toggles `visible` (+ distance fade / shadows from the preset); the owner
+## keeps colour / energy. light.set_meta(&"lb_on", false) (or set_local_light_on)
+## releases the slot while the lamp is off. Freed lights are dropped automatically.
+func register_local_light(light: Light3D, priority: float = 1.0) -> void:
+	if light == null or _local_lights.has(light):
+		return
+	light.set_meta(&"lb_prio", maxf(priority, 0.01))
+	_apply_light_preset(light)
+	light.visible = false
+	_local_lights.append(light)
+	_ll_timer = 0.0
+
+
+func set_local_light_on(light: Light3D, on: bool) -> void:
+	if is_instance_valid(light):
+		light.set_meta(&"lb_on", on)
+		if not on:
+			light.visible = false
+		_ll_timer = 0.0
+
+
 # =================================================================== internals
 
 func _ok() -> bool:
@@ -422,8 +510,33 @@ func _build_tracers() -> void:
 		l.shadow_enabled = false
 		l.light_energy = 0.0
 		l.visible = false
+		l.set_meta(&"lb_on", false)
 		_root.add_child(l)
 		_lights.append({"node": l, "t": 0.0, "dur": 0.1, "energy": 0.0})
+		register_local_light(l, 3.0)
+	var flare_mesh := Factory.billboard_mesh(Factory.Shape.FLARE, true, 3.0, 1.5, 0.0, Color(0.9, 0.95, 1.0))
+	for i in FLARE_POOL:
+		var m := MeshInstance3D.new()
+		m.mesh = flare_mesh
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.visible = false
+		_root.add_child(m)
+		_flares.append({"node": m, "t": 0.0})
+	var sphere := SphereMesh.new()
+	sphere.radius = 1.0
+	sphere.height = 2.0
+	sphere.radial_segments = 28
+	sphere.rings = 14
+	var smat := ShaderMaterial.new()
+	smat.shader = SONIC_SHADER
+	sphere.material = smat
+	for i in SONIC_POOL:
+		var sm := MeshInstance3D.new()
+		sm.mesh = sphere
+		sm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sm.visible = false
+		_root.add_child(sm)
+		_sonics.append({"node": sm, "t": 0.0, "dur": 1.0, "radius": 25.0})
 
 
 func _flash(pos: Vector3, color: Color, energy: float, light_range: float, duration: float) -> void:
@@ -436,7 +549,8 @@ func _flash(pos: Vector3, color: Color, energy: float, light_range: float, durat
 	l.light_color = color
 	l.omni_range = light_range
 	l.light_energy = energy
-	l.visible = true
+	l.set_meta(&"lb_on", true)
+	_ll_timer = 0.0
 	d["t"] = duration
 	d["dur"] = duration
 	d["energy"] = energy
@@ -458,6 +572,68 @@ func _update_tracers(delta: float) -> void:
 			m["t"] -= delta
 			if m["t"] <= 0.0:
 				(m["node"] as MeshInstance3D).visible = false
+	for f in _flares:
+		if f["t"] > 0.0:
+			f["t"] -= delta
+			if f["t"] <= 0.0:
+				(f["node"] as MeshInstance3D).visible = false
+
+
+func _update_sonics(delta: float) -> void:
+	for d in _sonics:
+		var node: MeshInstance3D = d["node"]
+		if not node.visible:
+			continue
+		d["t"] = float(d["t"]) + delta
+		var p := float(d["t"]) / float(d["dur"])
+		if p >= 1.0:
+			node.visible = false
+			continue
+		var r := float(d["radius"]) * (1.0 - pow(1.0 - p, 2.2))
+		node.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * maxf(r, 0.3)), node.global_position)
+		node.set_instance_shader_parameter(&"progress", p)
+
+
+func _apply_light_preset(l: Light3D) -> void:
+	var dist := float(GameSettings.get_q("local_light_distance", 40.0))
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = dist
+	l.distance_fade_length = dist * 0.3
+	l.distance_fade_shadow = dist * 0.5
+	if not bool(GameSettings.get_q("local_light_shadows", false)):
+		l.shadow_enabled = false
+
+
+## Keeps at most max_local_lights registered lights visible: nearest (÷ priority)
+## lights that are switched on and inside the fade distance.
+func _update_local_lights(delta: float) -> void:
+	_ll_timer -= delta
+	if _ll_timer > 0.0:
+		return
+	_ll_timer = 0.2
+	var cam := get_viewport().get_camera_3d() if get_viewport() else null
+	var budget := int(GameSettings.get_q("max_local_lights", 4))
+	var max_d := float(GameSettings.get_q("local_light_distance", 40.0)) * 1.3
+	var cands: Array = []
+	var keep: Array[Light3D] = []
+	for l in _local_lights:
+		if not is_instance_valid(l):
+			continue
+		keep.append(l)
+		if not l.is_inside_tree() or not bool(l.get_meta(&"lb_on", true)):
+			l.visible = false
+			continue
+		var d := 0.0
+		if cam:
+			d = cam.global_position.distance_to(l.global_position)
+		if d > max_d:
+			l.visible = false
+			continue
+		cands.append([d / float(l.get_meta(&"lb_prio", 1.0)), l])
+	_local_lights = keep
+	cands.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	for i in cands.size():
+		(cands[i][1] as Light3D).visible = i < budget
 
 
 func _update_lights(delta: float) -> void:
@@ -468,6 +644,7 @@ func _update_lights(delta: float) -> void:
 		var l: OmniLight3D = d["node"]
 		if d["t"] <= 0.0:
 			l.visible = false
+			l.set_meta(&"lb_on", false)
 			l.light_energy = 0.0
 		else:
 			l.light_energy = float(d["energy"]) * (float(d["t"]) / float(d["dur"]))
@@ -522,6 +699,12 @@ func _clear_all() -> void:
 	for d in _lights:
 		d["t"] = 0.0
 		(d["node"] as OmniLight3D).visible = false
+		(d["node"] as OmniLight3D).set_meta(&"lb_on", false)
+	for f in _flares:
+		f["t"] = 0.0
+		(f["node"] as MeshInstance3D).visible = false
+	for d in _sonics:
+		(d["node"] as MeshInstance3D).visible = false
 	_trauma = 0.0
 	_shaken_cam = null
 	_shake_dirty = false
@@ -532,8 +715,13 @@ func _clear_all() -> void:
 
 func _on_quality_changed(_level: int) -> void:
 	_q = _quality()
+	for l in _local_lights:
+		if is_instance_valid(l):
+			_apply_light_preset(l)
+	_ll_timer = 0.0
 	for kind in _pools:
 		for e in (_pools[kind] as Dictionary)["items"]:
 			if is_instance_valid(e):
 				(e as Node).queue_free()
 	_pools.clear()
+

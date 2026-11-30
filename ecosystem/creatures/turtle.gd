@@ -97,6 +97,11 @@ func _think(delta: float) -> void:
 		_surfacing = true
 		_target = global_position + Vector3(_rng.randf_range(-6, 6), 0, _rng.randf_range(-6, 6))
 		_target.y = WorldInfo.WATER_LEVEL - 0.35
+	if _surfacing and not SolidAvoid.is_free(global_position + Vector3(0, 3.0, 0), 1.0):
+		# under a cave roof: swim on and try to breathe later
+		_surfacing = false
+		_breathe_timer = 6.0
+		_pick_target()
 	if _surfacing and global_position.y > WorldInfo.WATER_LEVEL - 0.6:
 		_surfacing = false
 		_breathe_timer = _rng.randf_range(25.0, 50.0)

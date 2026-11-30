@@ -28,6 +28,12 @@ const QUALITY_NAMES: PackedStringArray = ["Низкое", "Среднее", "В�
 ##  msaa               int    0 off, 1 = 2x, 2 = 4x  (Viewport.MSAA_* values)
 ##  render_scale       float  3D resolution scale (0.5..1.0)
 ##  terrain_resolution float  terrain grid spacing in metres (smaller = denser)
+##  -- v1.1 local lights (submarine searchlights, cave glow, vessel lamps) --
+##  local_light_distance float  Light3D distance_fade_begin (m); lights beyond are culled
+##  local_light_shadows  bool   shadows on spot / omni lights
+##  max_local_lights     int    budget of simultaneously enabled local lights per module
+##  light_beams          bool   fake volumetric beam meshes (additive cones) for spotlights
+##  cave_detail          float  0..1 cave mesh resolution / decoration density
 const PRESETS: Array[Dictionary] = [
 	{ # LOW
 		"shadows": false, "shadow_size": 1024, "shadow_distance": 40.0,
@@ -35,6 +41,8 @@ const PRESETS: Array[Dictionary] = [
 		"glow": false, "particles": 0.35, "view_distance": 150.0,
 		"detail_density": 0.35, "creature_density": 0.5, "water_quality": 0,
 		"msaa": 0, "render_scale": 0.7, "terrain_resolution": 4.0,
+		"local_light_distance": 22.0, "local_light_shadows": false, "max_local_lights": 2,
+		"light_beams": false, "cave_detail": 0.4,
 	},
 	{ # MEDIUM
 		"shadows": true, "shadow_size": 1024, "shadow_distance": 60.0,
@@ -42,6 +50,8 @@ const PRESETS: Array[Dictionary] = [
 		"glow": true, "particles": 0.65, "view_distance": 240.0,
 		"detail_density": 0.6, "creature_density": 0.75, "water_quality": 1,
 		"msaa": 0, "render_scale": 0.85, "terrain_resolution": 3.0,
+		"local_light_distance": 35.0, "local_light_shadows": false, "max_local_lights": 4,
+		"light_beams": true, "cave_detail": 0.6,
 	},
 	{ # HIGH
 		"shadows": true, "shadow_size": 2048, "shadow_distance": 90.0,
@@ -49,6 +59,8 @@ const PRESETS: Array[Dictionary] = [
 		"glow": true, "particles": 1.0, "view_distance": 340.0,
 		"detail_density": 0.85, "creature_density": 1.0, "water_quality": 2,
 		"msaa": 1, "render_scale": 1.0, "terrain_resolution": 2.0,
+		"local_light_distance": 55.0, "local_light_shadows": false, "max_local_lights": 8,
+		"light_beams": true, "cave_detail": 0.85,
 	},
 	{ # ULTRA
 		"shadows": true, "shadow_size": 4096, "shadow_distance": 130.0,
@@ -56,6 +68,8 @@ const PRESETS: Array[Dictionary] = [
 		"glow": true, "particles": 1.5, "view_distance": 480.0,
 		"detail_density": 1.0, "creature_density": 1.25, "water_quality": 3,
 		"msaa": 2, "render_scale": 1.0, "terrain_resolution": 1.5,
+		"local_light_distance": 80.0, "local_light_shadows": true, "max_local_lights": 12,
+		"light_beams": true, "cave_detail": 1.0,
 	},
 ]
 

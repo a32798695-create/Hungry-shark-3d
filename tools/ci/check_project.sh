@@ -18,9 +18,9 @@ cd "$WORK/proj" || exit 2
 
 PATTERN='SCRIPT ERROR|Parse Error|Compile Error|Invalid call|Invalid get|Invalid set|Invalid access|Invalid operands|Nonexistent function|Cannot call|null instance|Failed to load script|shader error|SHADER ERROR|Shader compilation failed|Out of bounds|Identifier .* not declared|Condition .* is true. Returning'
 # Known false positives of the headless (dummy) renderer, absent in real renders:
-#  - "Global uniform 'wave_time' does not exist" while importing (shader globals are not registered)
+#  - "Global uniform 'wave_time' / 'cave_darkness' does not exist" while importing (shader globals are not registered)
 #  - 'Parameter "m" is null' from servers/rendering/dummy/storage/mesh_storage.h
-IGNORE='wave_time|Shader compilation failed|Parameter "m" is null|resources still in use at exit|ObjectDB instances leaked'
+IGNORE='Global uniform .* does not exist|wave_time|Shader compilation failed|Parameter "m" is null|resources still in use at exit|ObjectDB instances leaked'
 fail=0
 
 errors_in() { grep -E "$PATTERN" "$1" | grep -vE "$IGNORE"; }

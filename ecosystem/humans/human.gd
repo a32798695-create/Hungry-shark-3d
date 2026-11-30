@@ -1,9 +1,19 @@
 extends Node3D
 ## Procedural person: beach-goer, swimmer, sailor or police officer.
+## v1.1 outfits: &"fisherman" (rubber bib overalls, boots, cap / beanie) and
+## &"scientist" (white lab coat, glasses, badge).
+## v1.1 modes (boat crews, the owner controls the transform):
+##   &"fish"   holding a rod with a line into the water (bobber), occasional tug
+##   &"photo"  camera raised to the face (get_prop_point() = lens position)
+##   &"crank"  yanking an outboard starter cord
+##   &"scared" flailing / hands on the head on deck (does not run)
+##   drop_prop() lets the rod / camera fall into the water.
 ## Groups: "human", "edible" (kind &"human" or &"police").
 ## See docs/ARCHITECTURE.md → Human for the public API. Faces -Z, origin at the feet.
 
 const HB := preload("res://ecosystem/humans/human_builder.gd")
+const DroppedProp := preload("res://ecosystem/humans/dropped_prop.gd")
+const BOAT_MODES: Array[StringName] = [&"stand", &"aim", &"fish", &"photo", &"crank", &"scared"]
 
 const WALK_SPEED := 1.25
 const RUN_SPEED := 4.6
@@ -74,6 +84,14 @@ var _lie_arms_up: bool = false
 var _lie_knee: bool = false
 var _sit_knees_up: bool = false
 var _fidget: float = 0.0
+var _gear: int = 0
+var _rod: Node3D
+var _rod_tip: Node3D
+var _line: MeshInstance3D
+var _bobber: MeshInstance3D
+var _camera_prop: Node3D
+var _tug: float = 0.0
+var _tug_timer: float = 2.0
 
 
 func _ready() -> void:
@@ -110,6 +128,17 @@ func set_mode(new_mode: StringName) -> void:
 	_swim_to_shore = false
 	if _towel:
 		_towel.visible = mode == &"sunbathe" or (mode == &"sit" and sit_on_ground)
+	if mode == &"fish":
+		_ensure_rod()
+	elif mode == &"photo":
+		_ensure_camera()
+	if _rod:
+		_rod.visible = mode == &"fish"
+	if _line:
+		_line.visible = mode == &"fish"
+		_bobber.visible = mode == &"fish"
+	if _camera_prop:
+		_camera_prop.visible = mode == &"photo"
 	match mode:
 		&"panic":
 			_panic = true
@@ -178,12 +207,204 @@ func get_body_center() -> Vector3:
 	return _skel.global_transform * _skel.get_bone_global_pose(HB.B_HIPS).origin
 
 
+## v1.1: world position of the held prop (camera lens / rod tip), or the head.
+func get_prop_point() -> Vector3:
+	if _camera_prop and _camera_prop.visible:
+		return _camera_prop.global_position + _camera_prop.global_transform.basis.z * -0.06
+	if _rod_tip and _rod and _rod.visible:
+		return _rod_tip.global_position
+	return global_position + Vector3(0, 1.65 * _scale, 0)
+
+
+func has_prop() -> bool:
+	return (_rod != null and _rod.visible) or (_camera_prop != null and _camera_prop.visible)
+
+
+## v1.1: lets go of the rod / camera: it tumbles into the water and sinks.
+func drop_prop() -> void:
+	if _rod and _rod.visible:
+		_throw_away(_rod, true)
+		_rod = null
+		_rod_tip = null
+	if _line:
+		_line.queue_free()
+		_bobber.queue_free()
+		_line = null
+		_bobber = null
+	if _camera_prop and _camera_prop.visible:
+		_throw_away(_camera_prop, false)
+		_camera_prop = null
+
+
+func _throw_away(prop: Node3D, floats: bool) -> void:
+	if not is_inside_tree():
+		prop.queue_free()
+		return
+	var parent: Node = get_tree().current_scene
+	if parent == null:
+		parent = get_tree().root
+	var d := DroppedProp.new()
+	d.floats = floats
+	parent.add_child(d)
+	d.global_transform = prop.global_transform
+	prop.reparent(d, true)
+	var fwd := -global_transform.basis.z
+	d.velocity = fwd * _rng.randf_range(1.0, 2.5) + Vector3.UP * _rng.randf_range(0.8, 2.0)
+	d.spin = Vector3(_rng.randf_range(-4.0, 4.0), _rng.randf_range(-2.0, 2.0), _rng.randf_range(-4.0, 4.0))
+
+
+func _prop_material(c: Color, rough: float = 0.5, metal: float = 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rough
+	m.metallic = metal
+	return m
+
+
+func _ensure_rod() -> void:
+	if _rod != null or _skel == null:
+		return
+	var att := BoneAttachment3D.new()
+	att.bone_name = "forearm_r"
+	_skel.add_child(att)
+	_rod = Node3D.new()
+	_rod.name = "Rod"
+	att.add_child(_rod)
+	# Hand position in forearm space; the rod points forward and up when the forearm is level.
+	_rod.position = Vector3(0, -0.31, -0.01)
+	var y := Vector3(0, -0.77, -0.64).normalized()
+	var x := Vector3.RIGHT
+	var z := x.cross(y).normalized()
+	_rod.basis = Basis(y.cross(z), y, z)
+	var blank := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.005
+	cm.bottom_radius = 0.014
+	cm.height = 2.5
+	cm.radial_segments = 6
+	cm.rings = 1
+	cm.material = _prop_material(Color(0.08, 0.09, 0.1), 0.35)
+	blank.mesh = cm
+	blank.position = Vector3(0, 1.1, 0)
+	blank.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rod.add_child(blank)
+	var grip := MeshInstance3D.new()
+	var gm := CylinderMesh.new()
+	gm.top_radius = 0.02
+	gm.bottom_radius = 0.022
+	gm.height = 0.34
+	gm.radial_segments = 8
+	gm.material = _prop_material(Color(0.55, 0.38, 0.22), 0.9)
+	grip.mesh = gm
+	grip.position = Vector3(0, -0.05, 0)
+	_rod.add_child(grip)
+	var reel := MeshInstance3D.new()
+	var rm := CylinderMesh.new()
+	rm.top_radius = 0.035
+	rm.bottom_radius = 0.035
+	rm.height = 0.04
+	rm.radial_segments = 10
+	rm.material = _prop_material(Color(0.75, 0.76, 0.78), 0.3, 0.8)
+	reel.mesh = rm
+	reel.position = Vector3(0.0, 0.12, 0.04)
+	reel.rotation = Vector3(0, 0, PI * 0.5)
+	_rod.add_child(reel)
+	_rod_tip = Node3D.new()
+	_rod_tip.position = Vector3(0, 2.34, 0)
+	_rod.add_child(_rod_tip)
+	_line = MeshInstance3D.new()
+	var lm := CylinderMesh.new()
+	lm.top_radius = 0.0035
+	lm.bottom_radius = 0.0035
+	lm.height = 1.0
+	lm.radial_segments = 3
+	lm.rings = 1
+	var lmat := StandardMaterial3D.new()
+	lmat.albedo_color = Color(0.9, 0.92, 0.95, 0.7)
+	lmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lm.material = lmat
+	_line.mesh = lm
+	_line.top_level = true
+	_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_line)
+	_bobber = MeshInstance3D.new()
+	var bm := SphereMesh.new()
+	bm.radius = 0.045
+	bm.height = 0.11
+	bm.radial_segments = 8
+	bm.rings = 4
+	bm.material = _prop_material(Color(0.95, 0.15, 0.1), 0.4)
+	_bobber.mesh = bm
+	_bobber.top_level = true
+	add_child(_bobber)
+
+
+func _ensure_camera() -> void:
+	if _camera_prop != null or _skel == null:
+		return
+	var att := BoneAttachment3D.new()
+	att.bone_name = "head"
+	_skel.add_child(att)
+	_camera_prop = Node3D.new()
+	_camera_prop.name = "PhotoCamera"
+	att.add_child(_camera_prop)
+	_camera_prop.position = Vector3(0, 0.15, -0.19)
+	var body := MeshInstance3D.new()
+	var bx := BoxMesh.new()
+	bx.size = Vector3(0.14, 0.09, 0.07)
+	bx.material = _prop_material(Color(0.07, 0.07, 0.08), 0.4)
+	body.mesh = bx
+	_camera_prop.add_child(body)
+	var lens := MeshInstance3D.new()
+	var lc := CylinderMesh.new()
+	lc.top_radius = 0.032
+	lc.bottom_radius = 0.036
+	lc.height = 0.09
+	lc.radial_segments = 12
+	lc.material = _prop_material(Color(0.12, 0.12, 0.13), 0.25, 0.6)
+	lens.mesh = lc
+	lens.rotation = Vector3(PI * 0.5, 0, 0)
+	lens.position = Vector3(0.01, -0.005, -0.075)
+	_camera_prop.add_child(lens)
+	var flash := MeshInstance3D.new()
+	var fb := BoxMesh.new()
+	fb.size = Vector3(0.05, 0.03, 0.02)
+	fb.material = _prop_material(Color(0.85, 0.85, 0.8), 0.2)
+	flash.mesh = fb
+	flash.position = Vector3(-0.04, 0.06, -0.01)
+	_camera_prop.add_child(flash)
+
+
+func _update_line(delta: float) -> void:
+	if _line == null or not _line.visible or _rod_tip == null:
+		return
+	var tip := _rod_tip.global_position
+	var fwd := -global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
+	var wp := tip + fwd * 0.9 + Vector3(sin(_t * 0.7 + _phase) * 0.15, 0.0, 0.0)
+	var wy := WorldInfo.get_water_height(wp.x, wp.z)
+	wp.y = wy - 0.02 - _tug * 0.12
+	_bobber.global_position = wp + Vector3(0, 0.03, 0)
+	var d := wp - tip
+	var length := d.length()
+	if length < 0.05:
+		return
+	var yv := d / length
+	var xv := yv.cross(Vector3.FORWARD if absf(yv.z) < 0.9 else Vector3.RIGHT).normalized()
+	var zv := xv.cross(yv).normalized()
+	_line.global_transform = Transform3D(Basis(xv, yv * length, zv), tip + d * 0.5)
+
+
 # ------------------------------------------------------------------ appearance
 
 func _build_body() -> void:
 	var police := outfit == &"police"
 	var sailor := outfit == &"sailor"
-	female = _rng.randf() < (0.25 if (police or sailor) else 0.5)
+	var fisher := outfit == &"fisherman"
+	var scientist := outfit == &"scientist"
+	female = _rng.randf() < (0.25 if (police or sailor or fisher) else 0.5)
 	var hair := HB.HAIR_SHORT
 	if female:
 		hair = [HB.HAIR_LONG, HB.HAIR_BUN, HB.HAIR_PONY, HB.HAIR_CURLY, HB.HAIR_SHORT][_rng.randi() % 5]
@@ -202,11 +423,20 @@ func _build_body() -> void:
 			glasses = _rng.randf() < 0.3
 		&"swimmer":
 			hat = HB.HAT_SWIMCAP if _rng.randf() < 0.35 else HB.HAT_NONE
+		&"fisherman":
+			var rh := _rng.randf()
+			hat = HB.HAT_BEANIE if rh < 0.5 else (HB.HAT_CAP if rh < 0.88 else HB.HAT_NONE)
+			glasses = _rng.randf() < 0.15
+			_gear = HB.GEAR_FISHERMAN
+		&"scientist":
+			hat = HB.HAT_CAP if _rng.randf() < 0.15 else HB.HAT_NONE
+			glasses = true
+			_gear = HB.GEAR_SCIENTIST
 		_:
 			var r := _rng.randf()
 			hat = HB.HAT_SUN if r < 0.18 else (HB.HAT_CAP if r < 0.33 else HB.HAT_NONE)
 			glasses = _rng.randf() < 0.4
-	if hat == HB.HAT_SWIMCAP or hat == HB.HAT_POLICE or hat == HB.HAT_SAILOR:
+	if hat == HB.HAT_SWIMCAP or hat == HB.HAT_POLICE or hat == HB.HAT_SAILOR or hat == HB.HAT_BEANIE:
 		if hair == HB.HAIR_CURLY or hair == HB.HAIR_LONG:
 			hair = HB.HAIR_SHORT
 
@@ -215,7 +445,7 @@ func _build_body() -> void:
 	_skel.scale = Vector3.ONE * _scale
 	add_child(_skel)
 	_mesh = MeshInstance3D.new()
-	_mesh.mesh = HB.get_mesh(female, hair, hat, glasses, police)
+	_mesh.mesh = HB.get_mesh(female, hair, hat, glasses, police, _gear)
 	_mesh.material_override = HB.get_material()
 	_mesh.visibility_range_end = 170.0
 	_mesh.visibility_range_end_margin = 10.0
@@ -232,7 +462,25 @@ func _build_body() -> void:
 	var top_pat := 0.0
 	var bot_pat := 0.0
 	var accent := Color(0.95, 0.78, 0.2)
+	var shoe := Color(0.08, 0.08, 0.1)
 	match outfit:
+		&"fisherman":
+			top_c = [Color(0.12, 0.16, 0.3), Color(0.42, 0.42, 0.44), Color(0.55, 0.12, 0.1), Color(0.18, 0.3, 0.2)][_rng.randi() % 4] as Color
+			top_pat = 1.0 if _rng.randf() < 0.25 else 0.0
+			bot_c = [Color(0.96, 0.72, 0.08), Color(0.95, 0.42, 0.08), Color(0.24, 0.38, 0.2), Color(0.1, 0.18, 0.35)][_rng.randi() % 4] as Color
+			hat_c = [Color(0.75, 0.12, 0.1), Color(0.1, 0.14, 0.3), Color(0.95, 0.45, 0.1), Color(0.35, 0.35, 0.37)][_rng.randi() % 4] as Color
+			shoe = [Color(0.07, 0.17, 0.09), Color(0.05, 0.05, 0.05), Color(0.12, 0.1, 0.06)][_rng.randi() % 3] as Color
+			accent = bot_c.darkened(0.35)
+			top_mask = (1 << HB.Z_UARM) | (1 << HB.Z_FARM) | (1 << HB.Z_SHOULDERS)
+			bot_mask = HB.M_TROUSERS | (1 << HB.Z_CHEST) | (1 << HB.Z_ABDOMEN)
+		&"scientist":
+			top_c = Color(0.94, 0.95, 0.96)
+			bot_c = [Color(0.2, 0.22, 0.26), Color(0.16, 0.24, 0.42), Color(0.55, 0.5, 0.38)][_rng.randi() % 3] as Color
+			hat_c = Color(0.1, 0.3, 0.55)
+			accent = Color(0.15, 0.45, 0.85)
+			shoe = Color(0.12, 0.1, 0.09)
+			top_mask = HB.M_LONGSLEEVE
+			bot_mask = HB.M_TROUSERS
 		&"police":
 			var navy := Color(0.08, 0.13, 0.32)
 			top_c = Color(0.42, 0.6, 0.85) if _rng.randf() < 0.5 else navy
@@ -285,6 +533,7 @@ func _build_body() -> void:
 	_mesh.set_instance_shader_parameter(&"bottom_color", bot_c)
 	_mesh.set_instance_shader_parameter(&"hat_color", hat_c)
 	_mesh.set_instance_shader_parameter(&"accent_color", accent)
+	_mesh.set_instance_shader_parameter(&"shoe_color", shoe)
 	_mesh.set_instance_shader_parameter(&"top_mask", float(top_mask))
 	_mesh.set_instance_shader_parameter(&"bottom_mask", float(bot_mask))
 	_mesh.set_instance_shader_parameter(&"top_pattern", top_pat)
@@ -336,6 +585,13 @@ func _process(delta: float) -> void:
 		return
 	_update_lod()
 	_think(delta)
+	if mode == &"fish":
+		_tug_timer -= delta
+		if _tug_timer <= 0.0:
+			_tug_timer = _rng.randf_range(2.5, 7.0)
+			_tug = 1.0
+		_tug = maxf(_tug - delta * 2.5, 0.0)
+		_update_line(delta)
 	_anim_accum += delta
 	if _frame % _lod_skip == 0:
 		_animate(minf(_anim_accum, 0.25))
@@ -375,7 +631,7 @@ func _think(delta: float) -> void:
 
 
 func _check_for_shark() -> void:
-	if not allow_panic or _panic or mode == &"menu" or mode == &"stand" or mode == &"aim":
+	if not allow_panic or _panic or mode == &"menu" or BOAT_MODES.has(mode):
 		return
 	if not is_inside_tree():
 		return
@@ -400,7 +656,7 @@ func _check_for_shark() -> void:
 func _start_panic(scream: bool) -> void:
 	if _panic or dead or not allow_panic:
 		return
-	if mode == &"stand" or mode == &"aim" or (mode == &"sit" and not sit_on_ground):
+	if BOAT_MODES.has(mode) or (mode == &"sit" and not sit_on_ground):
 		return # on a boat — the boat module decides
 	var in_water := WorldInfo.get_depth(global_position.x, global_position.z) > 0.9 or mode == &"swim"
 	if scream:
@@ -724,6 +980,48 @@ func _animate(delta: float) -> void:
 				tgt[HB.B_FARM_L].x = 0.9
 				tgt[HB.B_FARM_R].x = 0.9
 			tgt[HB.B_HEAD].y = sin(t * 0.3 + _phase) * 0.4
+		&"fish":
+			_idle_pose(tgt, t)
+			var tug := _tug * _tug
+			tgt[HB.B_UARM_R] = Vector3(0.85 + tug * 0.45, 0, 0.12)
+			tgt[HB.B_FARM_R].x = 0.65 + tug * 0.2
+			tgt[HB.B_UARM_L] = Vector3(0.75 + tug * 0.35, 0, -0.42)
+			tgt[HB.B_FARM_L].x = 0.95
+			tgt[HB.B_CHEST].x = 0.08 - tug * 0.1
+			tgt[HB.B_HEAD].x = 0.3
+			tgt[HB.B_THIGH_L].x = 0.12
+			tgt[HB.B_SHIN_L].x = -0.12
+		&"photo":
+			_idle_pose(tgt, t)
+			tgt[HB.B_UARM_R] = Vector3(1.05, 0, 0.55)
+			tgt[HB.B_FARM_R].x = 1.75
+			tgt[HB.B_UARM_L] = Vector3(1.05, 0, -0.55)
+			tgt[HB.B_FARM_L].x = 1.75
+			tgt[HB.B_HEAD] = Vector3(-0.05, 0, 0)
+			tgt[HB.B_CHEST].x = -0.05
+		&"crank":
+			# yank the starter cord: quick pull back, slow return
+			var cyc := fmod(t * 0.95 + _phase, 1.0)
+			var pull := smoothstep(0.0, 0.18, cyc) * (1.0 - smoothstep(0.35, 1.0, cyc))
+			tgt[HB.B_CHEST].x = 0.45 - pull * 0.3
+			tgt[HB.B_CHEST].y = -pull * 0.35
+			tgt[HB.B_UARM_R] = Vector3(0.9 - pull * 1.6, 0, 0.15 + pull * 0.35)
+			tgt[HB.B_FARM_R].x = 0.3 + pull * 0.9
+			tgt[HB.B_UARM_L] = Vector3(0.6, 0, -0.25)
+			tgt[HB.B_FARM_L].x = 0.6
+			tgt[HB.B_THIGH_L].x = 0.35
+			tgt[HB.B_SHIN_L].x = -0.5
+			tgt[HB.B_THIGH_R].x = -0.15
+			tgt[HB.B_HEAD].x = 0.35
+			hips.y = 0.9
+		&"scared":
+			_flail_pose(tgt, t, 1.3)
+			tgt[HB.B_THIGH_L].x = 0.1 + 0.15 * sin(t * 9.0)
+			tgt[HB.B_THIGH_R].x = 0.1 - 0.15 * sin(t * 9.0)
+			tgt[HB.B_SHIN_L].x = -0.2
+			tgt[HB.B_SHIN_R].x = -0.2
+			tgt[HB.B_HEAD].y = sin(t * 2.3 + _phase) * 0.6
+			hips.y = 0.95 + absf(sin(t * 6.0)) * 0.05
 		&"aim":
 			_idle_pose(tgt, t)
 			var kick := _recoil * 0.35

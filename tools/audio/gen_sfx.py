@@ -615,6 +615,138 @@ def music_game():
     return fold_loop(soft_clip(x * 1.2, 1.2), L)
 
 
+# ----------------------------------------------------------------- v1.1 sounds
+
+def boss_alarm():
+    """Ominous low horn swell with a dissonant upper voice (megalodon spotted)."""
+    d = 2.6
+    tt = T(d)
+    env = np.clip(tt / 0.5, 0, 1) * np.clip((d - tt) / 0.9, 0, 1)
+    x = np.zeros(len(tt))
+    for f, a in [(55.0, 1.0), (58.3, 0.7), (110.0, 0.45), (164.8, 0.25), (233.1, 0.18)]:
+        x += bl_saw(osc_phase(np.full(len(tt), f) * (1 + 0.004 * np.sin(2 * np.pi * 0.7 * tt))), f, 18) * a
+    x = sweep(x, "lowpass", 300, 1400) * env
+    x += filt(brown(len(tt)), "lowpass", 120) * env * 0.5
+    return reverb(soft_clip(x, 1.4), 0.3, 1.8, 2000)
+
+
+def boss_roar():
+    """Huge underwater growl / rumble (megalodon charge)."""
+    d = 1.8
+    tt = T(d)
+    env = attack_decay(tt, 0.08, 0.6)
+    f0 = 42 + 10 * np.sin(2 * np.pi * 1.7 * tt)
+    growl = bl_saw(osc_phase(f0), 60, 30) * (0.6 + 0.4 * np.sin(2 * np.pi * 23 * tt))
+    noise_body = filt(noise(len(tt)), "bp", (80, 700)) * (0.6 + 0.4 * np.sin(2 * np.pi * 31 * tt))
+    x = soft_clip((growl * 0.8 + noise_body) * env * 2.0, 2.2)
+    return reverb(filt(x, "lowpass", 1200), 0.25, 1.6, 1500)
+
+
+def sonar_ping():
+    d = 2.2
+    tt = T(d)
+    x = np.sin(2 * np.pi * 1180 * tt) * attack_decay(tt, 0.005, 0.35)
+    x += 0.3 * np.sin(2 * np.pi * 2360 * tt) * attack_decay(tt, 0.005, 0.12)
+    echo = np.zeros(len(tt))
+    place(echo, x * 0.35, 0.55)
+    place(echo, x * 0.15, 1.1)
+    return reverb(x + echo, 0.35, 2.0, 3000)
+
+
+def sub_alarm():
+    """Klaxon loop: two alternating square-ish tones (integer cycles per half)."""
+    L = 1.2
+    tt = T(L)
+    half = len(tt) // 2
+    f = np.where(np.arange(len(tt)) < half, 600.0, 450.0)  # 0.6 s * 600 = 360, * 450 = 270 cycles
+    ph = osc_phase(f)
+    x = np.sin(ph) + 0.4 * np.sin(3 * ph) + 0.2 * np.sin(5 * ph)
+    gate = np.ones(len(tt))
+    ramp = int(0.01 * SR)
+    for i0 in (0, half):
+        gate[i0:i0 + ramp] = np.linspace(0, 1, ramp)
+        gate[i0 + half - ramp:i0 + half] = np.linspace(1, 0, ramp)
+    return filt(x * gate, "lowpass", 3500, 1)
+
+
+def ultrasonic():
+    """Repeller pulse: sweeping high whine with a pressure thump."""
+    d = 1.4
+    tt = T(d)
+    f = 2400 + 3800 * (tt / d)
+    whine = np.sin(osc_phase(f)) * (0.6 + 0.4 * np.sin(2 * np.pi * 38 * tt)) * attack_decay(tt, 0.05, 0.6)
+    thump = np.sin(osc_phase(90 - 40 * np.minimum(tt / 0.2, 1))) * attack_decay(tt, 0.004, 0.18)
+    return reverb(whine * 0.6 + thump, 0.3, 1.5)
+
+
+def camera_shutter():
+    d = 0.25
+    tt = T(d)
+    c1 = filt(noise(len(tt)), "bp", (2000, 8000)) * edecay(tt, 0.006)
+    c2 = filt(noise(len(tt)), "bp", (1500, 6000)) * edecay(tt, 0.008, 0.07)
+    mech = np.sin(2 * np.pi * 900 * tt) * edecay(tt, 0.01, 0.07) * 0.3
+    return c1 + c2 * 0.8 + mech
+
+
+def net_tear():
+    """Ropes snapping one after another + fabric rip."""
+    d = 0.9
+    tt = T(d)
+    n = len(tt)
+    x = filt(noise(n), "bp", (900, 5000)) * attack_decay(tt, 0.02, 0.25) * 0.6
+    for k in range(5):
+        at = 0.03 + k * rng.uniform(0.08, 0.14)
+        f = rng.uniform(180, 320)
+        x += np.sin(osc_phase(np.full(n, f) * (1 + 0.6 * edecay(tt, 0.02, at)))) * edecay(tt, 0.05, at) * 0.7
+        x += filt(noise(n), "highpass", 2500) * edecay(tt, 0.004, at)
+    return x
+
+
+def motor_crank():
+    """Outboard pull-start attempts: rope zip + coughing engine that dies."""
+    d = 2.0
+    tt = T(d)
+    n = len(tt)
+    x = np.zeros(n)
+    for k, at in enumerate([0.0, 0.75]):
+        zip_ = sweep(noise(int(0.35 * SR)), "bp", 600, 2400, width=0.4) * np.sin(np.pi * np.linspace(0, 1, int(0.35 * SR))) * 0.5
+        place(x, zip_, at)
+        for j in range(4 + 2 * k):
+            ct = at + 0.32 + j * (0.07 + 0.02 * j)
+            cough = filt(noise(int(0.08 * SR)), "lowpass", 900) * np.exp(-np.arange(int(0.08 * SR)) / (0.02 * SR))
+            cough += np.sin(2 * np.pi * 55 * np.arange(int(0.08 * SR)) / SR) * np.exp(-np.arange(int(0.08 * SR)) / (0.03 * SR))
+            place(x, cough * (1.0 - 0.12 * j), ct)
+    return soft_clip(x, 1.3)
+
+
+def metal_creak():
+    """Hull stress groan (submarine damage)."""
+    d = 1.6
+    tt = T(d)
+    f = 95 + 40 * np.sin(2 * np.pi * 0.6 * tt) + 8 * filt(noise(len(tt)), "lowpass", 8) * 20
+    x = bl_saw(osc_phase(f), 160, 20) * (0.5 + 0.5 * np.abs(np.sin(2 * np.pi * 9 * tt)))
+    x = filt(x, "bp", (120, 1600)) * attack_decay(tt, 0.15, 0.6)
+    ping = sum(np.sin(2 * np.pi * fr * tt) * edecay(tt, 0.4, 0.9) * a for fr, a in [(780, 0.3), (1630, 0.15)])
+    return reverb(x + ping, 0.3, 1.5)
+
+
+def cave_ambient():
+    """Dark cave room tone with distant drips and a slow sub drone (loop)."""
+    L, X = 10.0, 0.8
+    tt = T(L + X)
+    n = len(tt)
+    room = filt(brown(n), "lowpass", 180) * (0.7 + 0.3 * np.sin(2 * np.pi * 0.1 * tt))
+    drone = (np.sin(2 * np.pi * 41.2 * tt) + 0.5 * np.sin(2 * np.pi * 61.7 * tt + 1.0)) * 0.07
+    drips = np.zeros(n)
+    for _ in range(9):
+        at = rng.uniform(0.3, L)
+        f0 = rng.uniform(900, 2200)
+        local = np.clip(tt - at, 0, None)
+        drips += np.sin(2 * np.pi * f0 * (local + 2.0 * local * local / 0.05)) * edecay(tt, 0.03, at) * rng.uniform(0.2, 0.5)
+    wet = reverb(drips, 0.6, 2.5, 2500)
+    return make_loop(room + drone + wet, X)
+
+
 # ----------------------------------------------------------------- main
 
 def main():
@@ -649,6 +781,17 @@ def main():
     write("ambient_underwater", ambient_underwater(), loop=True, peak=0.7)
     write("music_menu", music_menu(), loop=True, peak=0.55)
     write("music_game", music_game(), loop=True, peak=0.55)
+    # v1.1
+    write("boss_alarm", boss_alarm())
+    write("boss_roar", boss_roar())
+    write("sonar_ping", sonar_ping())
+    write("sub_alarm", sub_alarm(), loop=True, peak=0.55)
+    write("ultrasonic", ultrasonic())
+    write("camera_shutter", camera_shutter())
+    write("net_tear", net_tear())
+    write("motor_crank", motor_crank())
+    write("metal_creak", metal_creak())
+    write("cave_ambient", cave_ambient(), loop=True, peak=0.6)
     print("MANIFEST", dict(sorted(manifest.items())))
 
 

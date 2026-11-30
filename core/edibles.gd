@@ -39,7 +39,15 @@ const NUTRITION := {
 	&"human": {"hp": 40.0, "hunger": 25.0, "score": 100, "size": 1.0},
 	&"police": {"hp": 45.0, "hunger": 25.0, "score": 160, "size": 1.0},
 	&"shark": {"hp": 90.0, "hunger": 55.0, "score": 400, "size": 2.0},
+	# v1.1
+	&"diver": {"hp": 45.0, "hunger": 28.0, "score": 220, "size": 1.0},
+	&"rare_fish": {"hp": 18.0, "hunger": 10.0, "score": 150, "size": 0.7},
+	&"giant_jellyfish": {"hp": 30.0, "hunger": 12.0, "score": 180, "size": 1.8},
+	&"megalodon": {"hp": 300.0, "hunger": 100.0, "score": 1500, "size": 99.0},
 }
+
+## Kinds that count as people for the wanted system / panic.
+const HUMAN_KINDS: Array[StringName] = [&"human", &"police", &"diver"]
 
 
 static func nutrition(kind: StringName) -> Dictionary:

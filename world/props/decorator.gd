@@ -13,6 +13,7 @@ const MB := preload("res://world/props/mesh_builder.gd")
 const WM := preload("res://world/materials/world_materials.gd")
 
 const CELL := 96.0
+const CAVE_LAYOUT_PATH := "res://caves/cave_layout.gd"
 const CORAL_TINTS: Array[Color] = [
 	Color(1.0, 0.42, 0.62), Color(1.0, 0.55, 0.22), Color(0.66, 0.42, 1.0), Color(1.0, 0.85, 0.28),
 	Color(0.95, 0.28, 0.3), Color(0.28, 0.88, 0.8), Color(0.62, 0.95, 0.32), Color(0.98, 0.7, 0.85),
@@ -29,6 +30,7 @@ var _detail_groups: Array = []     # {"mm": MultiMesh, "count": int, "min": floa
 var _buoy_mm: MultiMesh
 var _buoy_pos: PackedVector3Array = PackedVector3Array()
 var _menu := false
+var _cave_layout: Script = null
 
 
 # =================================================================== entry points
@@ -472,7 +474,18 @@ func _seabed() -> void:
 func _rand_sea_point(d_min: float, d_max: float) -> Vector3:
 	var x := rng.randf_range(_bmin.x, _bmax.x)
 	var z := WorldInfo.get_shore_z(x) + rng.randf_range(d_min, d_max)
+	if _in_cave_footprint(x, z):
+		return Vector3(1e6, 0.0, 1e6) # rejected by every caller's _in_bounds()
 	return _ground(x, z)
+
+
+## v1.1: seabed props must not poke through the cave rock / tunnels (layout owned by caves/).
+func _in_cave_footprint(x: float, z: float) -> bool:
+	if _cave_layout == null:
+		if not ResourceLoader.exists(CAVE_LAYOUT_PATH):
+			return false
+		_cave_layout = load(CAVE_LAYOUT_PATH)
+	return float(_cave_layout.call("footprint_distance", x, z)) < 3.0
 
 
 func _seabed_shallows() -> void:
