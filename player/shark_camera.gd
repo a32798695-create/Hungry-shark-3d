@@ -107,6 +107,8 @@ func _physics_process(delta: float) -> void:
 	if absf(pos.y - water_y) < band:
 		var want_under := target_under and not airborne
 		pos.y = water_y - band if want_under else water_y + band
+	# v1.1: never inside cave rock — pull in along the shark→camera line.
+	pos = _avoid_solids(tp + Vector3.UP * 0.3, pos)
 	# Keep within world bounds.
 	pos = WorldInfo.clamp_to_world(pos)
 	global_position = pos
@@ -124,6 +126,22 @@ func _physics_process(delta: float) -> void:
 	if target.has_method("is_frenzy") and target.call("is_frenzy"):
 		want_fov += 5.0
 	fov = lerpf(fov, want_fov, clampf(delta * 3.0, 0.0, 1.0))
+
+
+## Returns the farthest point from `from` towards `to` that keeps SOLID_CLEARANCE metres
+## away from registered solids (caves). Free when both ends are far from every solid.
+func _avoid_solids(from: Vector3, to: Vector3) -> Vector3:
+	const SOLID_CLEARANCE := 0.8
+	const STEPS := 10
+	if is_inf(WorldInfo.get_solid_distance(to)) and is_inf(WorldInfo.get_solid_distance(from)):
+		return to
+	var safe := from
+	for i in range(1, STEPS + 1):
+		var p := from.lerp(to, float(i) / float(STEPS))
+		if WorldInfo.get_solid_distance(p) < SOLID_CLEARANCE:
+			break
+		safe = p
+	return safe
 
 
 func _safe_look_at(p: Vector3) -> void:
