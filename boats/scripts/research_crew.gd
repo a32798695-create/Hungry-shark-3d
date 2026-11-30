@@ -177,7 +177,7 @@ func _take_photo(target: Vector3) -> void:
 
 
 func _drop_buoy(target: Vector3) -> void:
-	_buoys = _buoys.filter(func(x: Node3D) -> bool: return is_instance_valid(x) and not x.is_queued_for_deletion())
+	_buoys.assign(_buoys.filter(func(x: Variant) -> bool: return is_instance_valid(x) and not (x as Node).is_queued_for_deletion()))
 	if _buoys.size() >= MAX_BUOYS:
 		return
 	var info: Dictionary = boat.get("info")

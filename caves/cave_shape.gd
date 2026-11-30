@@ -322,8 +322,10 @@ func sample_slab(k: int) -> void:
 				var wob := 1.0 + 0.25 * sin(y * 0.9 + float(e) * 2.1) + 0.35 * absf(t3 - 0.5) * 2.0
 				var da := (pa3 - ba3 * t3).length() - _ac_r[e] * wob
 				var h6 := clampf(0.5 + 0.5 * (da - v) / add_k, 0.0, 1.0)
-				v = lerpf(da, v, h6) - add_k * h6 * (1.0 - h6)
-			slab[o] = v
+				var nv := lerpf(da, v, h6) - add_k * h6 * (1.0 - h6)
+				if is_finite(nv):  # degenerate segments (0 * INF) must not poison the field
+					v = nv
+			slab[o] = v if is_finite(v) else 1.0
 	_mutex.lock()
 	_slabs[k] = slab
 	_rows_t[k] = trow
@@ -507,7 +509,7 @@ func gradient(p: Vector3, e: float = -1.0) -> Vector3:
 
 ## 0 = no outside light reaches this point … 1 = open water. 1 outside the grid.
 func exposure_at(p: Vector3) -> float:
-	if exposure.is_empty():
+	if exposure.is_empty() or not (is_finite(p.x) and is_finite(p.y) and is_finite(p.z)):
 		return 1.0
 	var fx := (p.x - origin.x) / e_cell
 	var fy := (p.y - origin.y) / e_cell
@@ -546,6 +548,8 @@ func raycast(from: Vector3, dir: Vector3, max_dist: float) -> Dictionary:
 
 
 func terrain_at(x: float, z: float) -> float:
+	if not (is_finite(x) and is_finite(z)):
+		return WorldInfo.WATER_LEVEL - 50.0
 	var fx := clampf((x - origin.x) * inv_cell, 0.0, float(nx - 1))
 	var fz := clampf((z - origin.z) * inv_cell, 0.0, float(nz - 1))
 	var i := mini(int(fx), nx - 2)
@@ -627,6 +631,8 @@ func mesh_chunk(cx0: int, cx1: int, cz0: int, cz1: int) -> Dictionary:
 						acc += _CORNERS[ca].lerp(_CORNERS[cb], t)
 						cnt += 1
 				var lp := acc / float(cnt)
+				if not (is_finite(lp.x) and is_finite(lp.y) and is_finite(lp.z)):
+					lp = Vector3(0.5, 0.5, 0.5)
 				# smooth normal: trilinear blend of central-difference node gradients
 				var g000 := _node_grad(i, j, k)
 				var g100 := _node_grad(i + 1, j, k)

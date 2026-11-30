@@ -299,3 +299,27 @@ bioluminescence; StaticBody3D collision on layer 1; rock SDF registered with `Wo
 `WorldInfo.cave_darkness` from the camera → world atmosphere / fog / sun dim so no sunlight inside;
 `cave_entered` / `cave_exited`; rare cave fauna (anglerfish with lures, giant glowing jellyfish,
 rare fish schools with bonus score). Lights distance-faded and budgeted by `max_local_lights`.
+
+## v1.1 APIs added by the modules (as delivered)
+
+* **Boats** (`boats/boat.gd`): `boat_type` adds `&"fishing"` (9 m trawler, tearable net) and
+  `&"research"` (20 m, 950 HP). New calls: `set_engine_running`, `is_engine_running`, `flee_from`,
+  `hold_station`, `cruise_to`, `get_state_name`, `get_surface_error()` (hull origin vs. mean water
+  height). Afloat hulls are posed analytically on the waves (`boats/scripts/wave_sampler.gd`, an exact
+  fast copy of the WorldInfo wave function); impulses become damped heave/tilt offsets.
+  `boat_manager`: `get_fishing_boats()`, `get_research_vessels()`.
+* **FX** (all v1.0 signatures unchanged): `light_flash`, `camera_flash`, `sonic_ring`, `smoke_puff`,
+  and the local-light budget `register_local_light(light, priority)` / `set_local_light_on(light, on)`.
+* **Humans** (`ecosystem/humans/`): outfits `&"fisherman"`, `&"scientist"`; modes `&"fish"`,
+  `&"photo"`, `&"crank"`, `&"scared"`; calls `drop_prop()`, `get_prop_point()`, `has_prop()`.
+* **Megalodon** (`boss/`): manager `force_spawn(at)`, `get_boss()`, `is_boss_alive()`; boss
+  `force_engage()`, `is_engaged()`, `get_hp_ratio()`, `get_body_length()`; exports `spawn_chance`,
+  `band_min`/`band_max`, `defeat_score`. Player: `trigger_frenzy`, `heal_full`, `apply_stun`,
+  `is_stunned`.
+* **Subs** (`subs/`): manager `spawn_submarine(ref, pos)`, `spawn_diver_group(ref, pos, count)`;
+  submarine `is_alarmed()`, `is_wreck()`, `get_lamp_transforms()`; shared light budget in
+  `subs/sub_lights.gd`. Submarine hulls are AnimatableBody3D on layer 1 (the shark bumps into them).
+* **Caves** (`caves/`): `get_caves()` → `[{id, name, center, aabb, entrances}]`,
+  `get_current_cave_name()`, `get_darkness()`, `get_landmarks()`; solids `cave_firefly`,
+  `cave_cathedral`, `cave_moon`. Ecosystem NPCs steer with `ecosystem/common/solid_avoid.gd`.
+* **WorldInfo.time** stops while the SceneTree is paused (waves freeze with floating objects).

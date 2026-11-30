@@ -83,7 +83,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	time += delta
+	# Waves freeze with the rest of the game while paused; otherwise floating objects
+	# (paused) would lag behind the water and jump when the game resumes.
+	if not get_tree().paused:
+		time += delta
 	RenderingServer.global_shader_parameter_set(&"wave_time", time)
 	RenderingServer.global_shader_parameter_set(&"cave_darkness", cave_darkness)
 

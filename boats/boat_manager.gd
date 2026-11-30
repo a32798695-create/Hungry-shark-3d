@@ -115,7 +115,7 @@ func _spawn_civilian(out_of_view: bool) -> bool:
 
 
 func _maintain_civilians() -> void:
-	_civilians = _civilians.filter(func(b: RigidBody3D) -> bool: return is_instance_valid(b) and not b.is_queued_for_deletion())
+	_civilians.assign(_civilians.filter(func(b: Variant) -> bool: return is_instance_valid(b) and not (b as Node).is_queued_for_deletion()))
 	var pp := _player.global_position
 	var cam := get_viewport().get_camera_3d()
 	for b: RigidBody3D in _civilians.duplicate():
@@ -134,8 +134,8 @@ func _maintain_civilians() -> void:
 
 
 func _maintain_work_boats() -> void:
-	_fishing = _fishing.filter(func(b: RigidBody3D) -> bool: return is_instance_valid(b) and not b.is_queued_for_deletion())
-	_research = _research.filter(func(b: RigidBody3D) -> bool: return is_instance_valid(b) and not b.is_queued_for_deletion())
+	_fishing.assign(_fishing.filter(func(b: Variant) -> bool: return is_instance_valid(b) and not (b as Node).is_queued_for_deletion()))
+	_research.assign(_research.filter(func(b: Variant) -> bool: return is_instance_valid(b) and not (b as Node).is_queued_for_deletion()))
 	var pp := _player.global_position
 	var cam := get_viewport().get_camera_3d()
 	for list: Array[RigidBody3D] in [_fishing, _research]:
@@ -167,7 +167,7 @@ func _maintain_work_boats() -> void:
 
 
 func _maintain_police(delta: float) -> void:
-	_police = _police.filter(func(b: RigidBody3D) -> bool: return is_instance_valid(b) and not b.is_queued_for_deletion())
+	_police.assign(_police.filter(func(b: Variant) -> bool: return is_instance_valid(b) and not (b as Node).is_queued_for_deletion()))
 	var pp := _player.global_position
 	var active: Array[RigidBody3D] = []
 	for b in _police:
