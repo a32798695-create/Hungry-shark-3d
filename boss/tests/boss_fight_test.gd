@@ -95,6 +95,8 @@ func _set_phase(p: String) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# FX.hit_stop() restores by wall-clock time; with --fixed-fps keep the timeline running.
+	Engine.time_scale = 1.0
 	_t += delta
 	_phase_t += delta
 	var v := Vector2.ZERO

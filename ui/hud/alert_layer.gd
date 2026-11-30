@@ -17,6 +17,8 @@ var _banner_t := 0.0
 var _banner_pulse := false
 var _banner_base := Color.WHITE
 var _photo_cd := 0.0
+## Seconds since the last submarine_alarm (the sub re-fires every ~2.5 s while in the beam).
+var _alarm_quiet := 999.0
 var _cave_caption: Label
 var _cave_name: Label
 var _cave_tween: Tween
@@ -119,8 +121,10 @@ func _on_photographed(_pos: Vector3) -> void:
 
 
 func _on_sub_alarm(_sub: Node3D, _pos: Vector3) -> void:
-	if _banner_t > 0.4 and _banner.text == "ТРЕВОГА! ПРОЖЕКТОР":
-		_banner_t = maxf(_banner_t, 1.6)
+	# Show again only after ~6 s without alarms (continuous beam contact re-fires the signal).
+	var recent := _alarm_quiet < 6.0
+	_alarm_quiet = 0.0
+	if recent:
 		return
 	show_banner("ТРЕВОГА! ПРОЖЕКТОР", Color(1.0, 0.25, 0.2), 2.5, true)
 
@@ -178,6 +182,7 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	_photo_cd = maxf(0.0, _photo_cd - delta)
+	_alarm_quiet += delta
 	if _banner_t > 0.0:
 		_banner_t -= delta
 		var a := clampf(_banner_t / 0.35, 0.0, 1.0)
