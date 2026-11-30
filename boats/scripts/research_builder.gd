@@ -305,21 +305,21 @@ static func _bathyscaphe(batch: Object, base: Vector3) -> void:
 static func _names(boat: Node3D, sp: Dictionary) -> void:
 	var font: Font = load(BB.TITLE_FONT_PATH) as Font if ResourceLoader.exists(BB.TITLE_FONT_PATH) else null
 	for side in [-1.0, 1.0]:
-		var s := 0.16
+		var s := 0.27
 		var lbl := Label3D.new()
 		lbl.text = "НИС «АКВАНАВТ»"
 		if font:
 			lbl.font = font
 		lbl.font_size = 80
-		lbl.pixel_size = 0.009
+		lbl.pixel_size = 0.0075
 		lbl.outline_size = 8
 		lbl.modulate = Color(0.97, 0.97, 0.96)
 		lbl.outline_modulate = Color(0.03, 0.08, 0.2)
 		lbl.shaded = true
 		lbl.double_sided = false
 		var b := BB.half_beam(sp, s)
-		lbl.position = Vector3(side * (b + 0.05), float(sp["freeboard"]) * 0.58 + BB.gunwale_y(sp, s) * 0.12, BB.station_z(sp, s) + 0.6)
-		lbl.rotation = Vector3(0, side * PI * 0.5 + side * 0.16, 0)
+		lbl.position = Vector3(side * (b + 0.06), float(sp["freeboard"]) * 0.62, BB.station_z(sp, s))
+		lbl.rotation = Vector3(0, side * PI * 0.5 + side * 0.05, 0)
 		boat.add_child(lbl)
 	var stern := Label3D.new()
 	stern.text = "АКВАНАВТ\nМУРМАНСК"
